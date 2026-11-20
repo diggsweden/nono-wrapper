@@ -41,7 +41,7 @@ short version is:
 mise trust
 mise install nono go just
 mise use -g opencode@2.2.7
-mise use -g nono@0.81.0
+mise use -g nono@0.82.0
 just install-local
 nono-wrapper doctor opencode
 ```

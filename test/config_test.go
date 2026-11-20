@@ -376,7 +376,7 @@ func TestConfigErrorsPreserveExistingFile(t *testing.T) {
 		{"invalid section", `{"network":[]}`, []string{"allow-domain", "api.github.com"}, nil},
 		{"invalid list", `{"network":{"allow_domain":false}}`, []string{"allow-domain", "api.github.com"}, nil},
 		{"invalid host entry", `{"network":{"allow_domain":[null]}}`, []string{"allow-domain", "api.github.com"}, nil},
-		{"plain HTTP cannot be narrowed", "{}", []string{"allow-domain", "http://api.github.com/path"}, nil},
+		{"endpoint input requires HTTPS syntax", "{}", []string{"allow-domain", "http://api.github.com/path"}, nil},
 		{"URL query", "{}", []string{"allow-domain", "https://api.github.com/path?private=1"}, nil},
 		{"URL query without a path", "{}", []string{"allow-domain", "https://api.github.com?private=1"}, nil},
 		{"URL user name", "{}", []string{"allow-domain", "https://user@api.github.com/path"}, nil},
@@ -555,7 +555,7 @@ func TestConfigEndpointsAndPorts(t *testing.T) {
 	run("remove-domain", "gitlab.example.com")
 	output := run("allow-domain", "--method", "get", "https://GitLab.example.com/api/v4/projects/123/**")
 	if !strings.Contains(output, "GET requests to gitlab.example.com matching /api/v4/projects/123/**") ||
-		!strings.Contains(output, "plain HTTP is not path-filtered") || !strings.Contains(output, "request bodies are not checked") {
+		!strings.Contains(output, "Plain HTTP filtering requires nono 0.82.0") || !strings.Contains(output, "request bodies are not checked") {
 		t.Fatalf("endpoint description: %s", output)
 	}
 	want("endpoint added after explicit removal",

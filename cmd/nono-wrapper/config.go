@@ -112,8 +112,9 @@ remotes; add their hostname here.
 
 An HTTPS URL with an exact hostname and a non-root path adds an endpoint rule:
 * matches one path segment, ** any number. --method limits its HTTP method.
-Ports remain unrestricted; plain HTTP is not path-filtered, and request bodies
-are not checked. A URL without a path, or with /, means whole-domain access.
+With nono 0.82.0, the rules also apply to plain HTTP handled by its forward
+proxy. They do not require TLS or restrict ports or request bodies. A URL
+without a path, or with /, means whole-domain access.
 Wildcard domains are supported only for whole-domain access.
 
 MCP requests can share one endpoint, such as /mcp. URL rules do not restrict
@@ -267,7 +268,7 @@ func (rule allowance) describe() string {
 		if method == "* requests" {
 			method = "requests of any method"
 		}
-		return fmt.Sprintf("HTTPS %s to %s matching %s. Ports are unrestricted; plain HTTP is not path-filtered. Other wildcard or inherited grants may still allow access; request bodies are not checked", method, rule.value, rule.endpoint.Path)
+		return fmt.Sprintf("%s to %s matching %s through the proxy. Plain HTTP filtering requires nono 0.82.0. Ports are unrestricted. Other wildcard or inherited grants may still allow access; request bodies are not checked", method, rule.value, rule.endpoint.Path)
 	case "port":
 		return "TCP port " + rule.value + ": connect and listen, including non-loopback addresses; direct TCP access can bypass domain filtering"
 	}
@@ -353,7 +354,7 @@ func parseHostAllowance(value, method string, add bool) (allowance, error) {
 		case err != nil:
 			return rule, errors.New(usage)
 		case !strings.EqualFold(target.Scheme, "https"):
-			return rule, fmt.Errorf("only https:// URLs can be narrowed to paths; plain HTTP would bypass the rule.\n%s", usage)
+			return rule, fmt.Errorf("use an https:// URL to specify an endpoint rule.\n%s", usage)
 		case target.User != nil || target.RawQuery != "" || target.ForceQuery || strings.Contains(value, "#"):
 			return rule, fmt.Errorf("a URL rule matches a path only, without a query, fragment or user name.\n%s", usage)
 		}
@@ -983,7 +984,7 @@ func showUserConfig(path, agent string, output io.Writer) error {
 					report.printf("  domain: %q (all paths and ports)\n", rule.Domain)
 				} else {
 					for _, endpoint := range rule.Endpoints {
-						report.printf("  HTTPS endpoint: %q method=%q path=%q (all ports; plain HTTP is not path-filtered)\n", rule.Domain, endpoint.Method, endpoint.Path)
+						report.printf("  HTTPS endpoint: %q method=%q path=%q (all ports; plain HTTP filtering requires nono 0.82.0)\n", rule.Domain, endpoint.Method, endpoint.Path)
 					}
 				}
 				count++

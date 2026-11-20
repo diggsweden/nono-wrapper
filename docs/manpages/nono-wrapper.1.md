@@ -154,7 +154,8 @@ access, not a confined container interface.
     Endpoint rules require an exact hostname; wildcard domains are supported
     only for whole-domain access.
     URL credentials, queries and fragments are rejected. Ports are unrestricted;
-    plain HTTP is not path-filtered, and request bodies are not checked.
+    nono 0.82.0 also filters plain HTTP through its forward proxy. These
+    rules do not require TLS or inspect request bodies.
     Remove the exact user domain before switching between whole-domain and
     endpoint rules. Removing a URL matches its method and path; removing the
     last endpoint removes the user domain. Other wildcard and inherited

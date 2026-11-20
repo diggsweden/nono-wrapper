@@ -21,6 +21,14 @@ func TestInstallDocsSelectThePinnedNono(t *testing.T) {
 	if pinned == nil {
 		t.Fatal(".mise.toml does not pin nono")
 	}
+	tools, err := os.ReadFile(filepath.Join(root, "test/tools"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	container := regexp.MustCompile(`(?m)^nono v([^ ]+) [0-9a-f]{64}$`).FindSubmatch(tools)
+	if container == nil || string(container[1]) != string(pinned[1]) {
+		t.Fatalf("test/tools must pin nono v%s and its archive checksum", pinned[1])
+	}
 	for _, doc := range []string{"README.md", "docs/install.md"} {
 		data, err := os.ReadFile(filepath.Join(root, doc))
 		if err != nil {

@@ -165,8 +165,9 @@ explicit local setting; upstream socket grants are still inherited.
   certificate. They do not inspect query strings, headers or bodies, and do
   not tie a request to your account: an allowed endpoint accepts data sent
   with any credentials.
-- Plain HTTP to a listed host bypasses its endpoint rules; nono 0.81.0 has no
-  HTTPS-only setting. String-only rules, such as Codex's `chatgpt.com`,
+- Starting with nono 0.82.0, endpoint rules also cover plain HTTP handled by
+  the forward proxy. This does not force TLS or cover direct TCP connections.
+  String-only rules, such as Codex's `chatgpt.com`,
   tunnel encrypted traffic without inspecting it. A listed hostname resolving
   to a private/local address is not rejected.
 - Linux pathname socket access requires explicit `filesystem.unix_socket*`
@@ -197,7 +198,7 @@ passed native unit/CLI tests, installation, offline-profile verification,
 real agent startup and Codex command execution/confinement. This
 does not validate interactive TUIs, completed login or authenticated agent
 sessions. The wrapper also has Darwin timestamp and filesystem-identity
-checks. Native macOS integration has not been rerun for nono 0.81.0.
+checks. Native macOS integration has not been rerun for nono 0.82.0.
 The Apple Events broker denial was checked separately on macOS with
 native PID-addressed calls; it does not establish broader macOS compatibility.
 After updating, reinstall the bundled profiles with `just install-local` and

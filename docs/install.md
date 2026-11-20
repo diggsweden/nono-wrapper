@@ -32,7 +32,7 @@ Run these steps as your normal user.
 A release binary carries its profiles and pack pins, so no checkout is
 needed. Release assets are signed with Sigstore.
 
-1. Select nono for every directory: `mise use -g nono@0.81.0`.
+1. Select nono for every directory: `mise use -g nono@0.82.0`.
 2. Download the `nono-wrapper` asset for your platform from the
    [releases page](https://github.com/diggsweden/nono-wrapper/releases) and
    install it on `PATH`, for example
@@ -79,7 +79,7 @@ mise, or prefix the commands below with `mise exec --`.
 Make nono available in other project directories:
 
 ```sh
-mise use -g nono@0.81.0
+mise use -g nono@0.82.0
 ```
 
 Run the wrapper with trusted, absolute `PATH` entries. `doctor` and agent
@@ -192,7 +192,7 @@ that container-test baseline.
 
 | Component | Version |
 | --- | --- |
-| nono | 0.81.0 |
+| nono | 0.82.0 |
 | OpenCode 2 CLI (test baseline) | 2.2.5 |
 | Official OpenCode 2 pack (`nolabs-ai/opencode`) | 0.4.2 |
 | Codex CLI (container tests) | 0.163.0 |
@@ -220,9 +220,10 @@ another target stops with "nono-wrapper supports only Linux and macOS".
 
 Mise selects the host tools for the current platform. Earlier native checks, an
 isolated installation and offline-profile smoke checks have passed
-on macOS 27 ARM64; these have not been rerun for nono 0.81.0. macOS x64 is
-untested. Interactive and authenticated macOS agent sessions still need
-validation. See
+on macOS 27 ARM64; these have not been rerun for nono 0.82.0. It restricts
+execution to readable paths, so verify agent helpers and build tools as well
+as the agent itself. macOS x64 is untested. Interactive and authenticated
+macOS agent sessions still need validation. See
 [What has been validated](policy.md#what-has-been-validated).
 
 Install mise with MacPorts if it is not already installed:

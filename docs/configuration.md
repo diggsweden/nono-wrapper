@@ -250,10 +250,12 @@ rule does not cancel a broader wildcard or inherited allowance. `show`
 distinguishes whole domains, HTTPS endpoints and TCP ports, but lists
 only user allowances, not effective inherited policy.
 
-URL rules restrict HTTPS methods and paths, not ports. Plain HTTP to a listed
-host is not path-filtered; nono 0.81.0 has no HTTPS-only setting. They check
-neither query strings nor request bodies. **A shared MCP endpoint does not
-separate tool or project permissions:** those calls use the same path. Use
+URL rules restrict methods and paths, not ports. Starting with nono 0.82.0,
+they also cover plain HTTP handled by nono's forward proxy. Keep using an
+`https://` URL to enter the rule: this syntax does not require clients to
+use TLS. The rules check neither query strings nor request bodies.
+**A shared MCP endpoint does not separate tool or project permissions:**
+those calls use the same path. Use
 server-side permissions or a token scoped to the intended project. Codex streams
 over WebSockets, which nono refuses on hosts with URL rules, so keep
 `chatgpt.com` as a whole host.
@@ -643,9 +645,9 @@ The allowance is **host-wide, on every path and port**. A name such as
 `web.nono.test` is not a port-scoped capability: changing `:3000` to another
 port can reach another host service if one is listening there. Separate
 aliases help describe intent but do not enforce isolation between services
-on the same loopback address. HTTPS method/path rules retain their existing
-limits; plain HTTP is not path-filtered. Private-address access does not
-override nono's always-denied metadata and link-local destinations.
+on the same loopback address. A whole-host allowance does not filter methods
+or paths. Private-address access does not override nono's always-denied
+metadata and link-local destinations.
 
 On Linux, services can bind separate actual loopback addresses such as
 `127.0.0.2` and `127.0.0.3`, each with its own approved hostname. This can

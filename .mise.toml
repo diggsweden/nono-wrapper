@@ -20,7 +20,7 @@ exec_auto_install = false
 # Runtimes
 go = "1.27.4"
 # Sandbox runtime the wrapper drives.
-nono = "0.81.0"
+nono = "0.82.0"
 
 # Recipe runner
 just = "1.59.0"
