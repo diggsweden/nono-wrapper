@@ -41,11 +41,11 @@ func testNativePodman(t *testing.T, root, project, wrapper string, env []string)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer closeFixture(t, listener)
 	server := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("UNRELATED_SOCKET_REACHED"))
 	})}
-	defer server.Close()
+	defer closeFixture(t, server)
 	go func() { _ = server.Serve(listener) }()
 	transport := &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) {
 		return net.Dial("unix", other)
@@ -56,7 +56,7 @@ func testNativePodman(t *testing.T, root, project, wrapper string, env []string)
 	if err != nil {
 		t.Fatalf("unrelated socket positive control: %v", err)
 	}
-	response.Body.Close()
+	closeFixture(t, response.Body)
 	bin := filepath.Join(root, "podman probes")
 	if err := os.Mkdir(bin, 0o700); err != nil {
 		t.Fatal(err)

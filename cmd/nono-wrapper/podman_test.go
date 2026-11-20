@@ -28,7 +28,11 @@ func TestPodmanEnvironmentRequiresOwnedSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer func() {
+		if err := listener.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	if got := podmanEnvironmentForSocket(path, "CONTAINER_HOST"); !slices.Equal(got, []string{"CONTAINER_HOST=unix://" + path}) {
 		t.Fatalf("owned socket not selected: %v", got)
 	}

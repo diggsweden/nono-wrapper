@@ -150,8 +150,7 @@ while :; do /bin/sleep 0.01; done
 				}
 				if err := cmd.Process.Signal(sig); err != nil {
 					cancel()
-					cmd.Wait()
-					t.Fatal(err)
+					t.Fatal(errors.Join(err, cmd.Wait()))
 				}
 				err := cmd.Wait()
 				var exit *exec.ExitError

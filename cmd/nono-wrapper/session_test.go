@@ -5,9 +5,26 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"strings"
 	"testing"
 )
+
+type failedAuditWriter struct{ writes int }
+
+func (w *failedAuditWriter) Write([]byte) (int, error) {
+	w.writes++
+	return 0, io.ErrClosedPipe
+}
+
+func TestSessionAuditReturnsFirstWriteFailure(t *testing.T) {
+	var output failedAuditWriter
+	err := printSessionAudit(&output, "opencode", sessionAudit{})
+	if !errors.Is(err, io.ErrClosedPipe) || output.writes != 1 {
+		t.Fatalf("audit output: %d writes, error %v", output.writes, err)
+	}
+}
 
 func TestSessionAuditEscapesTerminalControls(t *testing.T) {
 	event := networkEvent{
@@ -15,7 +32,9 @@ func TestSessionAuditEscapesTerminalControls(t *testing.T) {
 		Method: "GET\r", Path: "/path\nforged", Reason: "denied\x1b]0;title\a",
 	}
 	var output bytes.Buffer
-	printSessionAudit(&output, "opencode", sessionAudit{SessionID: "0123456789abcdef", NetworkEvents: []networkEvent{event, event}})
+	if err := printSessionAudit(&output, "opencode", sessionAudit{SessionID: "0123456789abcdef", NetworkEvents: []networkEvent{event, event}}); err != nil {
+		t.Fatal(err)
+	}
 	text := output.String()
 	if strings.ContainsAny(text, "\x1b\r\a") || strings.Contains(text, "\nforged") ||
 		!strings.Contains(text, `"deny\nforged" "host\x1b[2J:443"`) || !strings.Contains(text, "(2 events)") {
@@ -45,7 +64,9 @@ func TestSessionAuditSuggestsOnlyPublicHostNames(t *testing.T) {
 		events = append(events, networkEvent{Decision: "deny", Target: target, Port: 443})
 	}
 	var output bytes.Buffer
-	printSessionAudit(&output, "codex", sessionAudit{SessionID: "0123456789abcdef", NetworkEvents: events})
+	if err := printSessionAudit(&output, "codex", sessionAudit{SessionID: "0123456789abcdef", NetworkEvents: events}); err != nil {
+		t.Fatal(err)
+	}
 	text := output.String()
 	if strings.Count(text, "To allow") != 1 || !strings.Contains(text, "To allow api.example.com in future codex sessions, run outside the sandbox:\n    nono-wrapper config codex allow-domain api.example.com\n  Then restart the agent.\n") {
 		t.Fatalf("unexpected suggestions: %q", text)
@@ -54,10 +75,12 @@ func TestSessionAuditSuggestsOnlyPublicHostNames(t *testing.T) {
 
 func TestSessionAuditDoesNotBroadenEndpointDenials(t *testing.T) {
 	var output bytes.Buffer
-	printSessionAudit(&output, "opencode", sessionAudit{SessionID: "0123456789abcdef", NetworkEvents: []networkEvent{{
+	if err := printSessionAudit(&output, "opencode", sessionAudit{SessionID: "0123456789abcdef", NetworkEvents: []networkEvent{{
 		Decision: "deny", Target: "models.opencode.ai", Port: 443,
 		Reason: "endpoint rules denied GET /experimental/v2.0/api.json?type=chat,decision,image: no rule matched on models.opencode.ai:443",
-	}}})
+	}}}); err != nil {
+		t.Fatal(err)
+	}
 	if strings.Contains(output.String(), "To allow") || !strings.Contains(output.String(), "endpoint rules denied GET") {
 		t.Fatalf("endpoint denial must remain visible without a whole-host grant suggestion: %s", output.String())
 	}
@@ -65,10 +88,12 @@ func TestSessionAuditDoesNotBroadenEndpointDenials(t *testing.T) {
 
 func TestSessionAuditDoesNotSuggestGrantForTransportFailure(t *testing.T) {
 	var output bytes.Buffer
-	printSessionAudit(&output, "opencode", sessionAudit{SessionID: "0123456789abcdef", NetworkEvents: []networkEvent{{
+	if err := printSessionAudit(&output, "opencode", sessionAudit{SessionID: "0123456789abcdef", NetworkEvents: []networkEvent{{
 		Decision: "deny", Target: "models.opencode.ai", Port: 443,
 		Reason: "I/O error: Connection reset by peer (os error 104)",
-	}}})
+	}}}); err != nil {
+		t.Fatal(err)
+	}
 	text := output.String()
 	if strings.Contains(text, "To allow") || !strings.Contains(text, `"deny" "models.opencode.ai:443"`) ||
 		!strings.Contains(text, "Connection reset by peer") || !strings.Contains(text, "not evidence of a missing host grant") {

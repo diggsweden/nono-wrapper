@@ -178,7 +178,7 @@ func TestNativeGitSSH(t *testing.T) {
 				return
 			}
 			go func() {
-				defer conn.Close()
+				defer func() { _ = conn.Close() }()
 				stop := context.AfterFunc(t.Context(), func() { _ = conn.Close() })
 				defer stop()
 				_ = agent.ServeAgent(keyring, conn)
@@ -305,14 +305,14 @@ func serveGitSSH(t *testing.T, listener net.Listener, config *ssh.ServerConfig, 
 			return
 		}
 		go func() {
-			defer connection.Close()
+			defer func() { _ = connection.Close() }()
 			stop := context.AfterFunc(t.Context(), func() { _ = connection.Close() })
 			defer stop()
 			server, channels, requests, err := ssh.NewServerConn(connection, config)
 			if err != nil {
 				return
 			}
-			defer server.Close()
+			defer func() { _ = server.Close() }()
 			go ssh.DiscardRequests(requests)
 			for incoming := range channels {
 				channel, requests, err := incoming.Accept()
@@ -320,7 +320,7 @@ func serveGitSSH(t *testing.T, listener net.Listener, config *ssh.ServerConfig, 
 					return
 				}
 				func() {
-					defer channel.Close()
+					defer func() { _ = channel.Close() }()
 					for request := range requests {
 						var payload struct{ Command string }
 						if request.Type != "exec" || ssh.Unmarshal(request.Payload, &payload) != nil {

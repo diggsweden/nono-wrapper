@@ -133,7 +133,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if err.Error() != "" {
-		fmt.Fprintln(stderr, "nono-wrapper:", err)
+		_, _ = fmt.Fprintln(stderr, "nono-wrapper:", err)
 	}
 	return exitCode(ctx, err)
 }
@@ -297,7 +297,7 @@ func helpOrUnknown(_ context.Context, cmd *cli.Command) error {
 	}
 	root := cmd.Root()
 	if root == cmd {
-		fmt.Fprint(root.ErrWriter, conciseHelp)
+		_, _ = fmt.Fprint(root.ErrWriter, conciseHelp)
 		return cli.Exit("", exitUsage)
 	}
 	writer := root.Writer

@@ -148,7 +148,7 @@ func TestSSHProxyRelaysBufferedBytesAndKeepsCredentialsPrivate(t *testing.T) {
 					t.Error(err)
 					return
 				}
-				defer conn.Close()
+				defer func() { _ = conn.Close() }()
 				_, _ = stream.WriteString("HTTP/1.1 200 Connection Established\r\n\r\nSSH-test\n")
 				_ = stream.Flush()
 				line, _ := stream.ReadString('\n')

@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"syscall"
@@ -48,13 +49,11 @@ func preparePrivateSocketDirectories(shown []byte, protected []pathRule) error {
 		}
 		info, err := directory.Stat()
 		if err != nil {
-			directory.Close()
-			return quotePathError(err)
+			return errors.Join(quotePathError(err), directory.Close())
 		}
 		owner, ok := info.Sys().(*syscall.Stat_t)
 		if !info.IsDir() || !ok || owner.Uid != uint32(os.Getuid()) {
-			directory.Close()
-			return invalidConfig{fmt.Errorf("private socket directory must be user-owned: %q", path)}
+			return invalidConfig{errors.Join(fmt.Errorf("private socket directory must be user-owned: %q", path), directory.Close())}
 		}
 		// Traversal alone can expose sockets to other users. Tighten only the
 		// declared, owned root, never recursively or via a link, and preserve
@@ -62,9 +61,8 @@ func preparePrivateSocketDirectories(shown []byte, protected []pathRule) error {
 		if info.Mode().Perm()&0o077 != 0 {
 			err = directory.Chmod(info.Mode() &^ 0o077)
 		}
-		directory.Close()
-		if err != nil {
-			return quotePathError(err)
+		if closeErr := directory.Close(); err != nil || closeErr != nil {
+			return errors.Join(quotePathError(err), quotePathError(closeErr))
 		}
 	}
 	return nil

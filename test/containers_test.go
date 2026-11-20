@@ -209,7 +209,11 @@ esac
 				t.Fatal(err)
 			}
 			select {
-			case <-finished:
+			case err := <-finished:
+				var exit *exec.ExitError
+				if err != nil && !errors.As(err, &exit) {
+					t.Fatalf("wait for runner: %v", err)
+				}
 			case <-time.After(5 * time.Second):
 				_ = cmd.Process.Kill()
 				t.Fatalf("runner still waits for its container after %s", test.signal)

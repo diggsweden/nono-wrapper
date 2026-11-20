@@ -152,7 +152,8 @@ func TestMiseConfigurationProtectsIntermediateSymlinks(t *testing.T) {
 			t.Setenv("MISE_GLOBAL_CONFIG_FILE", "")
 			t.Setenv("MISE_CONFIG_FILE", "")
 			entry, target := filepath.Join(config, "mise"), backing
-			if mode == "file" || mode == "missing file" {
+			switch mode {
+			case "file", "missing file":
 				if err := os.MkdirAll(entry, 0o700); err != nil {
 					t.Fatal(err)
 				}
@@ -162,7 +163,7 @@ func TestMiseConfigurationProtectsIntermediateSymlinks(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-			} else if mode == "parent directory" {
+			case "parent directory":
 				entry = filepath.Join(config, "parent")
 				t.Setenv("MISE_CONFIG_DIR", filepath.Join(entry, "mise"))
 			}

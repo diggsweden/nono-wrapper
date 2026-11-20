@@ -40,7 +40,7 @@ func configuredPublicKeyPaths(defaults runtimeDefaults) ([]string, error) {
 	return paths, nil
 }
 
-func isPublicKeyFile(path string) bool {
+func isPublicKeyFile(path string) (valid bool) {
 	info, err := os.Lstat(path)
 	const maxPublicKeyBytes = 1 << 20
 	if err != nil || !info.Mode().IsRegular() || info.Size() > maxPublicKeyBytes {
@@ -52,7 +52,11 @@ func isPublicKeyFile(path string) bool {
 	if err != nil {
 		return false
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			valid = false
+		}
+	}()
 	opened, err := file.Stat()
 	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
 		return false

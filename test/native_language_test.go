@@ -120,7 +120,7 @@ func writeNativeWheel(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer file.Close()
+	defer closeFixture(t, file)
 	wheel := zip.NewWriter(file)
 	for name, contents := range map[string]string{
 		"nono_fixture.py":                       "VALUE = 1\n",

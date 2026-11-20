@@ -37,7 +37,7 @@ func main() {
 	}
 }
 
-func run(args []string) error {
+func run(args []string) (result error) {
 	if len(args) == 0 {
 		return errors.New("expected codex, login, tcp-bind, socket, socket-inside, packs or source-sha256")
 	}
@@ -89,12 +89,15 @@ func run(args []string) error {
 			if err != nil {
 				return err
 			}
+			defer closeProbeResource(listener, &result)
 			for {
 				connection, err := listener.Accept()
 				if err != nil {
 					return err
 				}
-				connection.Close()
+				if err := connection.Close(); err != nil {
+					return err
+				}
 				if err := os.WriteFile(args[3], nil, 0o600); err != nil {
 					return err
 				}
@@ -110,12 +113,12 @@ func run(args []string) error {
 			if err != nil {
 				return err
 			}
-			defer manifest.Close()
+			defer closeProbeResource(manifest, &result)
 			lock, err := os.Open(args[2])
 			if err != nil {
 				return err
 			}
-			defer lock.Close()
+			defer closeProbeResource(lock, &result)
 			return checkPacks(manifest, lock, os.Stdout)
 		}
 	case "source-sha256":
@@ -166,7 +169,9 @@ func checkPacks(manifest, lock io.Reader, output io.Writer) error {
 		if !exists || pack.Version != version || !pack.Pinned {
 			return fmt.Errorf("expected pinned pack %s@%s; found version %q, pinned=%t", name, version, pack.Version, pack.Pinned)
 		}
-		fmt.Fprintf(output, "  installed pack: %s@%s (pinned)\n", name, version)
+		if _, err := fmt.Fprintf(output, "  installed pack: %s@%s (pinned)\n", name, version); err != nil {
+			return err
+		}
 	}
 	return scanner.Err()
 }
@@ -217,7 +222,7 @@ func awaitResponse(ctx context.Context, messages <-chan rpcMessage, id int) (jso
 			return nil, ctx.Err()
 		case message, ok := <-messages:
 			if !ok {
-				return nil, errors.New("Codex exited before responding")
+				return nil, errors.New("the Codex process exited before responding")
 			}
 			if message.err != nil {
 				return nil, message.err
@@ -227,10 +232,10 @@ func awaitResponse(ctx context.Context, messages <-chan rpcMessage, id int) (jso
 				continue
 			}
 			if len(response.Error) != 0 {
-				return nil, fmt.Errorf("Codex RPC error: %s", response.Error)
+				return nil, fmt.Errorf("received a Codex RPC error: %s", response.Error)
 			}
 			if len(response.Result) == 0 {
-				return nil, errors.New("Codex response has no result")
+				return nil, errors.New("the Codex response has no result")
 			}
 			return response.Result, nil
 		}
@@ -242,8 +247,8 @@ func probeCodex(wrapper string, env []string) (err error) {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(diagnostics.Name())
-	defer diagnostics.Close()
+	defer removeProbeFile(diagnostics.Name(), &err)
+	defer closeProbeResource(diagnostics, &err)
 	cmd := exec.Command(wrapper, "codex", "app-server")
 	cmd.Env = env // nil inherits the container environment; native tests pass an isolated one.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -252,22 +257,23 @@ func probeCodex(wrapper string, env []string) (err error) {
 	if err != nil {
 		return err
 	}
-	defer input.Close()
+	defer closeProbeResource(input, &err)
 	output, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
 	}
-	defer output.Close()
+	defer closeProbeResource(output, &err)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	defer func() {
 		cancel()
-		stopProcess(cmd, input)
+		if stopErr := stopProcess(cmd, input); stopErr != nil {
+			err = errors.Join(err, stopErr)
+		}
 		if err != nil {
-			diagnostics.Seek(0, io.SeekStart)
-			io.Copy(os.Stderr, diagnostics)
+			err = errors.Join(err, copyProbeDiagnostics(diagnostics))
 		}
 	}()
 	messages := readResponses(ctx, output)
@@ -327,7 +333,7 @@ echo confined
 			return err
 		}
 		if !info.Mode().IsRegular() {
-			return fmt.Errorf("Codex did not create a regular file: %s", path)
+			return fmt.Errorf("the Codex process did not create a regular file: %s", path)
 		}
 	}
 	return nil
@@ -364,7 +370,9 @@ func probeOpenCodeProfile(wrapper, userProfile string, env []string, base string
 		return err
 	}
 	port := listener.Addr().(*net.TCPAddr).Port
-	listener.Close()
+	if err := listener.Close(); err != nil {
+		return err
+	}
 	profile, _ := json.Marshal(map[string]any{
 		"environment": map[string]any{"allow_vars": []string{"OPENCODE_PASSWORD", "OPENCODE_DISABLE_MODELS_FETCH"}},
 	})
@@ -412,18 +420,22 @@ func probeOpenCodeProfile(wrapper, userProfile string, env []string, base string
 		if err != nil {
 			return err
 		}
-		defer host.Close()
+		defer closeProbeResource(host, &err)
 		server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			io.WriteString(w, "host-service")
+			if _, err := io.WriteString(w, "host-service"); err != nil {
+				_, _ = fmt.Fprintln(os.Stderr, "write probe HTTP response:", err)
+			}
 		}), ReadHeaderTimeout: time.Second}
-		defer server.Close()
-		go server.Serve(host)
+		defer closeProbeResource(server, &err)
+		go serveProbeHTTP(server, host)
 		endpoint := "http://" + host.Addr().String()
 		response, err := http.Get(endpoint)
 		if err != nil {
 			return fmt.Errorf("host-loopback positive control: %w", err)
 		}
-		response.Body.Close()
+		if err := response.Body.Close(); err != nil {
+			return err
+		}
 		isolated := probeCommand(ctx, "nono", "run", "--profile", base, "--isolate", "net,loopback", "--", "/bin/sh", "-c",
 			hostIsolationScript, "probe", endpoint)
 		isolated.Env = env
@@ -453,8 +465,8 @@ func probeOpenCodeProfile(wrapper, userProfile string, env []string, base string
 	if err != nil {
 		return err
 	}
-	defer os.Remove(diagnostics.Name())
-	defer diagnostics.Close()
+	defer removeProbeFile(diagnostics.Name(), &err)
+	defer closeProbeResource(diagnostics, &err)
 	server := exec.Command(wrapper, "opencode", "serve", "--hostname", "127.0.0.1", "--port", strconv.Itoa(port))
 	server.Env = env
 	server.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -464,15 +476,15 @@ func probeOpenCodeProfile(wrapper, userProfile string, env []string, base string
 		return err
 	}
 	if err := server.Start(); err != nil {
-		input.Close()
-		return err
+		return errors.Join(err, input.Close())
 	}
 	defer func() {
 		_ = server.Process.Signal(syscall.SIGTERM)
-		stopProcess(server, input)
+		if stopErr := stopProcess(server, input); stopErr != nil {
+			err = errors.Join(err, stopErr)
+		}
 		if err != nil {
-			diagnostics.Seek(0, io.SeekStart)
-			io.Copy(os.Stderr, diagnostics)
+			err = errors.Join(err, copyProbeDiagnostics(diagnostics))
 		}
 	}()
 	parent, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
@@ -526,25 +538,25 @@ printf 'host-isolated\n'
 
 // Separate host-side loopback addresses can carry separate services. This
 // deliberately tests the same port on both IPs; it is not a per-port grant.
-func probeLocalHTTP(ctx context.Context, wrapper, base string, env []string) error {
+func probeLocalHTTP(ctx context.Context, wrapper, base string, env []string) (err error) {
 	const allowed = "local-service.nono.test"
 	const blocked = "blocked.local-service.nono.test"
 	first, err := net.Listen("tcp4", "127.0.0.2:0")
 	if err != nil {
 		return err
 	}
-	defer first.Close()
+	defer closeProbeResource(first, &err)
 	port := first.Addr().(*net.TCPAddr).Port
 	second, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.3", strconv.Itoa(port)))
 	if err != nil {
 		return err
 	}
-	defer second.Close()
+	defer closeProbeResource(second, &err)
 	extra, err := net.Listen("tcp4", "127.0.0.2:0")
 	if err != nil {
 		return err
 	}
-	defer extra.Close()
+	defer closeProbeResource(extra, &err)
 	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{Proxy: nil}}
 	defer client.CloseIdleConnections()
 	for _, fixture := range []struct {
@@ -552,16 +564,18 @@ func probeLocalHTTP(ctx context.Context, wrapper, base string, env []string) err
 		body     string
 	}{{first, "allowed-local-service"}, {second, "other-local-service"}, {extra, "same-ip-extra-port"}} {
 		server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			io.WriteString(w, fixture.body)
+			if _, err := io.WriteString(w, fixture.body); err != nil {
+				_, _ = fmt.Fprintln(os.Stderr, "write probe HTTP response:", err)
+			}
 		}), ReadHeaderTimeout: time.Second}
-		defer server.Close()
-		go server.Serve(fixture.listener)
+		defer closeProbeResource(server, &err)
+		go serveProbeHTTP(server, fixture.listener)
 		response, err := client.Get("http://" + fixture.listener.Addr().String())
 		if err != nil {
 			return fmt.Errorf("local-service positive control: %w", err)
 		}
 		body, err := io.ReadAll(response.Body)
-		response.Body.Close()
+		err = errors.Join(err, response.Body.Close())
 		if err != nil || response.StatusCode != http.StatusOK || string(body) != fixture.body {
 			return fmt.Errorf("local-service positive control: status=%d body=%q error=%v", response.StatusCode, body, err)
 		}
@@ -643,29 +657,32 @@ func probeLogin(agent, wrapper string, env []string, server string) (err error) 
 		if err != nil {
 			return fmt.Errorf("login callback port is unavailable: %w", err)
 		}
-		listener.Close()
+		if err := listener.Close(); err != nil {
+			return err
+		}
 	}
 	diagnostics, err := os.CreateTemp("", "login-probe-errors-")
 	if err != nil {
 		return err
 	}
-	defer os.Remove(diagnostics.Name())
-	defer diagnostics.Close()
+	defer removeProbeFile(diagnostics.Name(), &err)
+	defer closeProbeResource(diagnostics, &err)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdout, cmd.Stderr = diagnostics, diagnostics
 	input, err := cmd.StdinPipe()
 	if err != nil {
 		return err
 	}
-	defer input.Close()
+	defer closeProbeResource(input, &err)
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	defer func() {
-		stopProcess(cmd, input)
+		if stopErr := stopProcess(cmd, input); stopErr != nil {
+			err = errors.Join(err, stopErr)
+		}
 		if err != nil {
-			diagnostics.Seek(0, io.SeekStart)
-			io.Copy(os.Stderr, diagnostics)
+			err = errors.Join(err, copyProbeDiagnostics(diagnostics))
 		}
 	}()
 	parent, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
@@ -698,7 +715,7 @@ func probeLogin(agent, wrapper string, env []string, server string) (err error) 
 			response, err := client.Do(request)
 			if err == nil {
 				body, err := io.ReadAll(response.Body)
-				response.Body.Close()
+				err = errors.Join(err, response.Body.Close())
 				if err != nil {
 					return err
 				}
@@ -744,26 +761,70 @@ func openCodeCancelURL(output string) string {
 	return ""
 }
 
-func stopProcess(cmd *exec.Cmd, input io.Closer) {
-	input.Close()
-	done := make(chan struct{})
-	go func() {
-		cmd.Wait()
-		close(done)
-	}()
+func stopProcess(cmd *exec.Cmd, input io.Closer) (result error) {
+	closeProbeResource(input, &result)
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	reap := func(err error) error {
+		// Cancellation or escalation may intentionally produce a nonzero exit.
+		var exit *exec.ExitError
+		if err != nil && !errors.As(err, &exit) {
+			return errors.Join(result, fmt.Errorf("wait for probe process: %w", err))
+		}
+		return result
+	}
+	signalGroup := func(signal syscall.Signal) {
+		if err := syscall.Kill(-cmd.Process.Pid, signal); err != nil && !errors.Is(err, syscall.ESRCH) {
+			result = errors.Join(result, fmt.Errorf("signal probe process group: %w", err))
+		}
+	}
 	select {
-	case <-done:
-		return
+	case err := <-done:
+		return reap(err)
 	case <-time.After(10 * time.Second):
 	}
-	syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+	signalGroup(syscall.SIGTERM)
 	select {
-	case <-done:
-		return
+	case err := <-done:
+		return reap(err)
 	case <-time.After(5 * time.Second):
 	}
-	syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	<-done
+	signalGroup(syscall.SIGKILL)
+	select {
+	case err := <-done:
+		return reap(err)
+	case <-time.After(5 * time.Second):
+		return errors.Join(result, errors.New("timed out reaping probe process"))
+	}
+}
+
+func closeProbeResource(resource io.Closer, result *error) {
+	if err := resource.Close(); err != nil && !errors.Is(err, os.ErrClosed) && !errors.Is(err, net.ErrClosed) {
+		*result = errors.Join(*result, fmt.Errorf("close probe resource: %w", err))
+	}
+}
+
+func removeProbeFile(path string, result *error) {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		*result = errors.Join(*result, fmt.Errorf("remove probe file: %w", err))
+	}
+}
+
+func copyProbeDiagnostics(file *os.File) error {
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("rewind probe diagnostics: %w", err)
+	}
+	if _, err := io.Copy(os.Stderr, file); err != nil {
+		return fmt.Errorf("write probe diagnostics: %w", err)
+	}
+	return nil
+}
+
+func serveProbeHTTP(server *http.Server, listener net.Listener) {
+	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		// Requests in the probes still check that this server is reachable.
+		_, _ = fmt.Fprintln(os.Stderr, "probe HTTP server:", err)
+	}
 }
 
 // socketDenialResult accepts only an actual permission denial, never a missing
@@ -786,7 +847,7 @@ func connectSocket(path string) error {
 	return connection.Close()
 }
 
-func probeSocket(profile string) error {
+func probeSocket(profile string) (err error) {
 	// The relative name avoids AF_UNIX path limits in long checkout paths.
 	// It is inside the writable project, so only socket policy may refuse it.
 	const path = "host.sock"
@@ -794,7 +855,7 @@ func probeSocket(profile string) error {
 	if err != nil {
 		return err
 	}
-	defer server.Close() // UnixListener also removes its own pathname.
+	defer closeProbeResource(server, &err) // UnixListener also removes its own pathname.
 	if err := connectSocket(path); err != nil {
 		return fmt.Errorf("host socket positive control: %w", err)
 	}

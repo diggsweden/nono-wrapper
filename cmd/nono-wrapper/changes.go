@@ -32,10 +32,14 @@ func changes(ctx context.Context, marker, directory string, output io.Writer) er
 	if len(changed) == 0 {
 		return nil
 	}
-	fmt.Fprintln(output, "Changed files that this computer may run by itself. Read them before you")
-	fmt.Fprintln(output, "commit, enter the directory with direnv or mise, or open it in an editor:")
+	report := reportWriter{output: output}
+	report.println("Changed files that this computer may run by itself. Read them before you")
+	report.println("commit, enter the directory with direnv or mise, or open it in an editor:")
 	for _, path := range changed {
-		fmt.Fprintf(output, "  %q\n", path)
+		report.printf("  %q\n", path)
+	}
+	if report.err != nil {
+		return report.err
 	}
 	return cli.Exit("", exitFinding)
 }

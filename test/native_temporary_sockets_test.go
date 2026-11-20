@@ -59,12 +59,12 @@ func testNativeTemporarySockets(t *testing.T, root, project, wrapper string, env
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer closeFixture(t, listener)
 	control, err := net.Dial("unix", socket)
 	if err != nil {
 		t.Fatal(err)
 	}
-	control.Close()
+	closeFixture(t, control)
 	script := filepath.Join(project, "private_socket_probe.py")
 	if err := os.WriteFile(script, []byte(`import errno
 import multiprocessing

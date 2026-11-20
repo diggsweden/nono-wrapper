@@ -106,7 +106,7 @@ func launchWithOptions(ctx context.Context, agent string, args []string, stderr 
 		return err
 	}
 	if loadErr != nil {
-		fmt.Fprint(stderr, diagnostic)
+		_, _ = fmt.Fprint(stderr, diagnostic)
 		if chosen && !bundledProfile(profile) {
 			return fmt.Errorf("cannot load selected profile %q.\nCheck NONO_PROFILE and inspect that name or path with 'nono profile show'. If it comes from a pack, check that the pack is installed", profile)
 		}
@@ -125,7 +125,7 @@ func launchWithOptions(ctx context.Context, agent string, args []string, stderr 
 		return err
 	}
 	if dropSocketMediation {
-		fmt.Fprintf(stderr, "nono-wrapper: %s\n", socketMediationNotice)
+		_, _ = fmt.Fprintf(stderr, "nono-wrapper: %s\n", socketMediationNotice)
 	}
 	var userShown []byte
 	compositionUser := user
@@ -138,7 +138,7 @@ func launchWithOptions(ctx context.Context, agent string, args []string, stderr 
 			return err
 		}
 		if userErr != nil {
-			fmt.Fprint(stderr, userDiagnostic)
+			_, _ = fmt.Fprint(stderr, userDiagnostic)
 			return fmt.Errorf("cannot load user profile %q; fix its file in your nono profiles directory", user)
 		}
 		userShown = data
@@ -230,7 +230,7 @@ func launchWithOptions(ctx context.Context, agent string, args []string, stderr 
 		return err
 	}
 	if credentials != "" {
-		fmt.Fprintf(stderr, "nono-wrapper: %s contains a user name or password; nono cannot log in to a proxy, so it connects without them\n", credentials)
+		_, _ = fmt.Fprintf(stderr, "nono-wrapper: %s contains a user name or password; nono cannot log in to a proxy, so it connects without them\n", credentials)
 	}
 
 	var nonce [16]byte
@@ -282,7 +282,7 @@ func launchWithOptions(ctx context.Context, agent string, args []string, stderr 
 	}
 	if !block && profile == agent+"-chatgpt" && options.loginPort == "" && !accountCommand(args) {
 		if path, ok := savedLogin(agent); !ok {
-			fmt.Fprintf(stderr, "nono-wrapper: no saved %s sign-in at %s; run 'nono-wrapper login %s' first if the agent reports 401 Unauthorized\n", agent, path, agent)
+			_, _ = fmt.Fprintf(stderr, "nono-wrapper: no saved %s sign-in at %s; run 'nono-wrapper login %s' first if the agent reports 401 Unauthorized\n", agent, path, agent)
 		}
 	}
 	return runSession(ctx, nono, nonoArgs, agent, name, stderr, environment)

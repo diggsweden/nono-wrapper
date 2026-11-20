@@ -11,19 +11,26 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
 )
 
 func testNativeGoCaches(t *testing.T, root, project, wrapper string, env []string) {
-	goProgram := filepath.Join(runtime.GOROOT(), "bin/go")
+	output, err := exec.Command("go", "env", "GOROOT").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	goRoot := strings.TrimSpace(string(output))
+	if !filepath.IsAbs(goRoot) {
+		t.Fatalf("go env GOROOT returned an invalid path: %q", goRoot)
+	}
+	goProgram := filepath.Join(goRoot, "bin/go")
 	host, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer host.Close()
+	defer closeFixture(t, host)
 	for _, mode := range []string{"default", "gopath", "overrides"} {
 		t.Run(mode, func(t *testing.T) {
 			work, bin := filepath.Join(project, "go cache "+mode), filepath.Join(root, "go probes "+mode)
@@ -132,7 +139,7 @@ printf 'GO_CACHES_SCOPED_OK\n'
 				defer cancel()
 				// The isolated HOME intentionally has no host toolchain install.
 				// Share compiler code read-only, never the host cache or trust state.
-				cmd := exec.CommandContext(ctx, wrapper, "run", "--block-net", "--read", runtime.GOROOT(), agent, "--fixture", goProgram, modules, filepath.Join(gopath, "bin/protected-tool"))
+				cmd := exec.CommandContext(ctx, wrapper, "run", "--block-net", "--read", goRoot, agent, "--fixture", goProgram, modules, filepath.Join(gopath, "bin/protected-tool"))
 				cmd.Dir, cmd.Env, cmd.WaitDelay = work, probeEnv, time.Second
 				output, err := cmd.CombinedOutput()
 				if err != nil || !strings.Contains(string(output), "GO_CACHES_SCOPED_OK") {

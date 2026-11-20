@@ -389,8 +389,7 @@ func testVerifyInterruptedCleanup(t *testing.T, signal os.Signal) {
 	}
 	if err := cmd.Process.Signal(signal); err != nil {
 		cancel()
-		cmd.Wait()
-		t.Fatal(err)
+		t.Fatal(errors.Join(err, cmd.Wait()))
 	}
 	err = cmd.Wait()
 	var exit *exec.ExitError

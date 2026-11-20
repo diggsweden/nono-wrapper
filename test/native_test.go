@@ -341,7 +341,7 @@ func osTempDir(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.RemoveAll(temp) })
+	t.Cleanup(func() { removeFixture(t, temp) })
 	temp, err = filepath.EvalSymlinks(temp)
 	if err != nil {
 		t.Fatal(err)
@@ -492,7 +492,7 @@ func testNativeTCPGrant(t *testing.T, project, wrapper string, env []string) {
 	server := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("NON_LOOPBACK_CONNECTED"))
 	})}
-	defer server.Close()
+	defer closeFixture(t, server)
 	go func() { _ = server.Serve(listener) }()
 	port := strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
 	curl, err := exec.LookPath("curl")

@@ -39,9 +39,10 @@ func TestComposeHostOverridesPreservesPolicy(t *testing.T) {
 				user = []byte(`{"network":{"block":false,"allow_domain":[{"domain":"api.github.com","endpoints":[{"method":"POST","path":"/new"}]}]}}`)
 			}
 			resolved := string(user)
-			if mode == "conflicting external rule" {
+			switch mode {
+			case "conflicting external rule":
 				resolved = string(base)
-			} else if mode == "invalid resolution" {
+			case "invalid resolution":
 				resolved = "invalid JSON"
 			}
 			t.Setenv("POLICY_RESULT", resolved)

@@ -161,9 +161,10 @@ func TestComposeFilesystemOverrides(t *testing.T) {
 				path, rawPath = filepath.Join(home, "config/reference"), "$XDG_CONFIG_HOME/reference"
 			}
 			baseField, userField, access, kind := "allow", "read", "read", "directory"
-			if mode == "file read-only" {
+			switch mode {
+			case "file read-only":
 				baseField, userField, kind = "allow_file", "read_file", "file"
-			} else if mode == "directory readwrite" {
+			case "directory readwrite":
 				baseField, userField, access = "read", "allow", "readwrite"
 			}
 			baseObject := map[string]any{

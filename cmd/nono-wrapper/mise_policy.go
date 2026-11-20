@@ -21,7 +21,7 @@ func miseProtectedPaths() ([]pathRule, error) {
 	seen := map[pathRule]bool{}
 	add := func(path string, file bool) error {
 		if !filepath.IsAbs(path) {
-			return invalidConfig{fmt.Errorf("Mise control path must be absolute: %q", path)}
+			return invalidConfig{fmt.Errorf("the Mise control path must be absolute: %q", path)}
 		}
 		entries, err := executableEntries(path)
 		if err != nil {
@@ -55,7 +55,7 @@ func miseProtectedPaths() ([]pathRule, error) {
 			return err
 		}
 		if pathWithin(home, actual) {
-			return invalidConfig{fmt.Errorf("Mise configuration path %q contains HOME; use a dedicated configuration directory", path)}
+			return invalidConfig{fmt.Errorf("the Mise configuration path %q contains HOME; use a dedicated configuration directory", path)}
 		}
 		visited[actual] = true
 		entries, err := os.ReadDir(actual)
@@ -175,7 +175,7 @@ func miseProtectedPaths() ([]pathRule, error) {
 		globalRoot = home
 	}
 	if !filepath.IsAbs(globalRoot) {
-		return nil, invalidConfig{fmt.Errorf("Mise global configuration root must be absolute: %q", globalRoot)}
+		return nil, invalidConfig{fmt.Errorf("the Mise global configuration root must be absolute: %q", globalRoot)}
 	}
 	// These are Mise's user-global task entry points, not every project's
 	// task directories. Do not protect the whole global root (normally HOME).

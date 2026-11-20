@@ -322,9 +322,10 @@ func effectivePathGrants(ctx context.Context, nono, profile, program string, sho
 		return nil, err
 	}
 	workdirAccess := pathRead
-	if resolved.Workdir.Access == "readwrite" {
+	switch resolved.Workdir.Access {
+	case "readwrite":
 		workdirAccess |= pathWrite
-	} else if resolved.Workdir.Access == "write" {
+	case "write":
 		workdirAccess = pathWrite
 	}
 	grants = append(grants, pathRule{workdir, workdirAccess, false})

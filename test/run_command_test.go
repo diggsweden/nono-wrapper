@@ -175,9 +175,10 @@ func TestRunCommandDiagnosticsAndSilent(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			f := newLauncherFixture(t, "codex")
 			var args []string
-			if mode == "native" {
+			switch mode {
+			case "native":
 				args = append(args, "--no-diagnostics=false")
-			} else if mode == "silent" {
+			case "silent":
 				args = append(args, "--silent")
 			}
 			stdout, stderr, status := runLauncher(t, f, "run", append(args, "codex"), []string{"LAUNCHER_TEST_EXIT=7"})

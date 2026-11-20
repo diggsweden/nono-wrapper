@@ -38,7 +38,7 @@ func shellArg(value string) string {
 
 // Defaults are session-local. User-provided SSH commands take precedence;
 // private keys and the user's SSH configuration are never copied.
-func prepareGitSSH(ctx context.Context, userProfile string) (*gitSSHSession, error) {
+func prepareGitSSH(ctx context.Context, userProfile string) (_ *gitSSHSession, result error) {
 	for _, variable := range []string{"GIT_SSH_COMMAND", "GIT_SSH"} {
 		if _, set := os.LookupEnv(variable); set {
 			return nil, nil
@@ -74,7 +74,7 @@ func prepareGitSSH(ctx context.Context, userProfile string) (*gitSSHSession, err
 	if err != nil {
 		return nil, fmt.Errorf("read Git SSH host keys: %w", quotePathError(err))
 	}
-	defer file.Close()
+	defer closeFile(file, &result)
 	info, err := file.Stat()
 	if err != nil {
 		return nil, quotePathError(err)
@@ -88,7 +88,7 @@ func prepareGitSSH(ctx context.Context, userProfile string) (*gitSSHSession, err
 		return nil, quotePathError(err)
 	}
 	if len(data) > maxHostKeys {
-		return nil, fmt.Errorf("Git SSH known_hosts exceeds 4 MiB; set GIT_SSH_COMMAND to use your own SSH setup")
+		return nil, fmt.Errorf("the Git SSH known_hosts file exceeds 4 MiB; set GIT_SSH_COMMAND to use your own SSH setup")
 	}
 	public := publicHostKeys(data)
 	if len(public) == 0 {
@@ -183,7 +183,7 @@ func sshProxyCommand() *cli.Command {
 	}
 }
 
-func relaySSH(ctx context.Context, host, port string, input io.Reader, output io.Writer) error {
+func relaySSH(ctx context.Context, host, port string, input io.Reader, output io.Writer) (result error) {
 	if os.Getenv("NONO_SESSION_ID") == "" && os.Getenv("NONO_CAP_FILE") == "" {
 		return cli.Exit("ssh-proxy requires an active nono session", exitNoPerm)
 	}
@@ -207,7 +207,11 @@ func relaySSH(ctx context.Context, host, port string, input io.Reader, output io
 	if err != nil {
 		return fmt.Errorf("connect to the session SSH proxy: %w", err)
 	}
-	defer connection.Close()
+	defer func() {
+		if err := connection.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			result = errors.Join(result, err)
+		}
+	}()
 	stop := context.AfterFunc(ctx, func() { _ = connection.Close() })
 	defer stop()
 	_ = connection.SetDeadline(time.Now().Add(10 * time.Second))

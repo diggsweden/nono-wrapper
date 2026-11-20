@@ -64,14 +64,14 @@ wait:
 		}
 	}
 
-	fmt.Fprintf(output, "\nnono-wrapper: %s session ended (exit %d)\n", agent, code)
+	_, _ = fmt.Fprintf(output, "\nnono-wrapper: %s session ended (exit %d)\n", agent, code)
 	// An interrupt that ended the agent must not cancel its report. Bound the
 	// local lookups so a reporting failure cannot leave the wrapper hanging.
 	reportCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := reportSession(reportCtx, nono, agent, name, output); err != nil {
-		fmt.Fprintf(output, "  Session report unavailable: %s\n", err)
-		fmt.Fprintf(output, "  Find recorded sessions: nono audit list --command %s --recent 5\n", agent)
+		_, _ = fmt.Fprintf(output, "  Session report unavailable: %s\n", err)
+		_, _ = fmt.Fprintf(output, "  Find recorded sessions: nono audit list --command %s --recent 5\n", agent)
 	}
 	if code != 0 {
 		return cli.Exit("", code)
@@ -115,8 +115,7 @@ func reportSession(ctx context.Context, nono, agent, name string, output io.Writ
 	if audit.SessionID != session.AuditID {
 		return errors.New("nono returned a different session's audit")
 	}
-	printSessionAudit(output, agent, audit)
-	return nil
+	return printSessionAudit(output, agent, audit)
 }
 
 func querySessionJSON(ctx context.Context, nono string, result any, args ...string) error {
@@ -138,16 +137,17 @@ func validAuditID(id string) bool {
 		return false
 	}
 	for _, c := range id {
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c == '-') {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && c != '-' {
 			return false
 		}
 	}
 	return true
 }
 
-func printSessionAudit(output io.Writer, agent string, audit sessionAudit) {
-	fmt.Fprintf(output, "  Audit: %s (%d recorded events)\n", audit.SessionID, audit.AuditEvents)
-	fmt.Fprintf(output, "  Network: %d recorded events\n", len(audit.NetworkEvents))
+func printSessionAudit(output io.Writer, agent string, audit sessionAudit) error {
+	report := reportWriter{output: output}
+	report.printf("  Audit: %s (%d recorded events)\n", audit.SessionID, audit.AuditEvents)
+	report.printf("  Network: %d recorded events\n", len(audit.NetworkEvents))
 	// Count identical recorded events, not requests: the proxy can record
 	// CONNECT, endpoint decisions and responses for one HTTPS request.
 	counts := make(map[networkEvent]int)
@@ -165,26 +165,26 @@ func printSessionAudit(output io.Writer, agent string, audit sessionAudit) {
 		}
 		// Audit strings can originate from agent-controlled requests. Quote
 		// them so newlines and terminal escape sequences stay inert.
-		fmt.Fprintf(output, "    %q %q", event.Decision, target)
+		report.printf("    %q %q", event.Decision, target)
 		if event.Method != "" {
-			fmt.Fprintf(output, " method=%q", event.Method)
+			report.printf(" method=%q", event.Method)
 		}
 		if event.Path != "" {
-			fmt.Fprintf(output, " path=%q", event.Path)
+			report.printf(" path=%q", event.Path)
 		}
 		if event.Status != 0 {
-			fmt.Fprintf(output, " status=%d", event.Status)
+			report.printf(" status=%d", event.Status)
 		}
 		if event.Reason != "" {
-			fmt.Fprintf(output, " reason=%q", event.Reason)
+			report.printf(" reason=%q", event.Reason)
 		}
 		if transportFailureEvent(event) {
-			fmt.Fprint(output, ` note="transport failure; not evidence of a missing host grant"`)
+			report.print(` note="transport failure; not evidence of a missing host grant"`)
 		}
 		if counts[event] > 1 {
-			fmt.Fprintf(output, " (%d events)", counts[event])
+			report.printf(" (%d events)", counts[event])
 		}
-		fmt.Fprintln(output)
+		report.println()
 	}
 	// Suggest the grant for each refused host. Targets come from the agent's
 	// requests, so only public-looking names are echoed into a command line:
@@ -196,11 +196,12 @@ func printSessionAudit(output io.Writer, agent string, audit sessionAudit) {
 			continue
 		}
 		suggested[host] = true
-		fmt.Fprintf(output, "  To allow %s in future %s sessions, run outside the sandbox:\n    nono-wrapper config %s allow-domain %s\n  Then restart the agent.\n", host, agent, agent, host)
+		report.printf("  To allow %s in future %s sessions, run outside the sandbox:\n    nono-wrapper config %s allow-domain %s\n  Then restart the agent.\n", host, agent, agent, host)
 	}
-	fmt.Fprintf(output, "  Full audit: nono audit show %s\n", audit.SessionID)
-	fmt.Fprintln(output, "  Check a named profile: nono why --profile PROFILE --host HOST (or --path PATH --op read)")
-	fmt.Fprintln(output, "    PROFILE is a base or user profile name/path, not the full session policy.")
+	report.printf("  Full audit: nono audit show %s\n", audit.SessionID)
+	report.println("  Check a named profile: nono why --profile PROFILE --host HOST (or --path PATH --op read)")
+	report.println("    PROFILE is a base or user profile name/path, not the full session policy.")
+	return report.err
 }
 
 func transportFailureEvent(event networkEvent) bool {

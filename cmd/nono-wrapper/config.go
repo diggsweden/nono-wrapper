@@ -207,24 +207,25 @@ Examples:
 		if err != nil {
 			return err
 		}
+		report := reportWriter{output: cmd.Root().Writer}
 		if rule.sourcePath != "" {
-			fmt.Fprintf(cmd.Root().Writer, "Resolved file %q to %q.\n", rule.sourcePath, rule.value)
+			report.printf("Resolved file %q to %q.\n", rule.sourcePath, rule.value)
 		}
 		if !changed {
-			fmt.Fprintf(cmd.Root().Writer, "No change to %q.\n", path)
-			return nil
+			report.printf("No change to %q.\n", path)
+			return report.err
 		}
 		if add {
-			fmt.Fprintf(cmd.Root().Writer, "Allowed %s.\n", rule.describe())
+			report.printf("Allowed %s.\n", rule.describe())
 		} else {
 			description := rule.describe()
 			if rule.resource == "host" && rule.endpoint == nil {
 				description = fmt.Sprintf("domain key %q", rule.value)
 			}
-			fmt.Fprintf(cmd.Root().Writer, "Removed the user allowance for %s; inherited or broader grants may still allow access.\n", description)
+			report.printf("Removed the user allowance for %s; inherited or broader grants may still allow access.\n", description)
 		}
-		fmt.Fprintf(cmd.Root().Writer, "Updated %q. Applies to new %s sessions; restart the agent to use it.\n", path, agent)
-		return nil
+		report.printf("Updated %q. Applies to new %s sessions; restart the agent to use it.\n", path, agent)
+		return report.err
 	}
 	return command
 }
@@ -406,7 +407,7 @@ func validHostname(value string) bool {
 			valid = false
 		}
 		for _, char := range label {
-			if !(char >= 'a' && char <= 'z' || char >= '0' && char <= '9' || char == '-') {
+			if (char < 'a' || char > 'z') && (char < '0' || char > '9') && char != '-' {
 				valid = false
 			}
 		}
@@ -665,9 +666,10 @@ func changeAllowance(doc *hujson.Value, rule allowance, add bool) (bool, error) 
 	resource, value, readWrite := rule.resource, rule.value, rule.readWrite
 	section, fields := "filesystem", []string{"read", "write", "allow"}
 	valueKey := value
-	if resource == "host" {
+	switch resource {
+	case "host":
 		section, fields = "network", []string{"allow_domain"}
-	} else if resource == "file" {
+	case "file":
 		fields = []string{"read_file", "write_file", "allow_file"}
 	}
 	if resource != "host" {
@@ -727,7 +729,7 @@ func changeAllowance(doc *hujson.Value, rule allowance, add bool) (bool, error) 
 			if candidate != valueKey && (resource == "host" || !samePolicyPath(candidate, valueKey)) {
 				continue
 			}
-			if add && field == target && !(resource == "host" && array.Elements[i].Value.Kind() == '{') {
+			if add && field == target && (resource != "host" || array.Elements[i].Value.Kind() != '{') {
 				if resource == "file" && raw != value {
 					if err := patchConfig(doc, "replace", "/"+section+"/"+field+"/"+strconv.Itoa(i), value); err != nil {
 						return false, err
@@ -876,7 +878,7 @@ func changeEndpoint(doc *hujson.Value, rule allowance, add bool) (bool, error) {
 	return changed, nil
 }
 
-func editUserConfig(ctx context.Context, path string, rule allowance, add bool) (bool, error) {
+func editUserConfig(ctx context.Context, path string, rule allowance, add bool) (_ bool, result error) {
 	// Follow a user's dotfile symlink without replacing the symlink itself.
 	if _, err := os.Lstat(path); err == nil {
 		path, err = filepath.EvalSymlinks(path)
@@ -895,8 +897,10 @@ func editUserConfig(ctx context.Context, path string, rule allowance, add bool) 
 	if err != nil {
 		return false, fmt.Errorf("lock user configuration (another edit may be running): %w\nIf no other edit is running, remove %q and retry", quotePathError(err), path+".lock")
 	}
-	lock.Close()
-	defer os.Remove(path + ".lock")
+	defer removeFile(path+".lock", &result)
+	if err := lock.Close(); err != nil {
+		return false, quotePathError(err)
+	}
 	doc, original, mode, err := readUserConfig(path)
 	if err != nil {
 		return false, err
@@ -910,8 +914,8 @@ func editUserConfig(ctx context.Context, path string, rule allowance, add bool) 
 	if err != nil {
 		return false, quotePathError(err)
 	}
-	defer os.Remove(file.Name())
-	defer file.Close()
+	defer removeFile(file.Name(), &result)
+	defer closeFile(file, &result)
 	if _, err := file.Write(doc.Pack()); err != nil {
 		return false, quotePathError(err)
 	}
@@ -947,7 +951,8 @@ func showUserConfig(path, agent string, output io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(output, "User allowances in %q:\n", path)
+	report := reportWriter{output: output}
+	report.printf("User allowances in %q:\n", path)
 	count := 0
 	for _, group := range []struct{ section, field, label string }{
 		{"network", "allow_domain", "domain"},
@@ -975,23 +980,23 @@ func showUserConfig(path, agent string, output io.Writer) error {
 					return invalidConfig{err}
 				}
 				if len(rule.Endpoints) == 0 {
-					fmt.Fprintf(output, "  domain: %q (all paths and ports)\n", rule.Domain)
+					report.printf("  domain: %q (all paths and ports)\n", rule.Domain)
 				} else {
 					for _, endpoint := range rule.Endpoints {
-						fmt.Fprintf(output, "  HTTPS endpoint: %q method=%q path=%q (all ports; plain HTTP is not path-filtered)\n", rule.Domain, endpoint.Method, endpoint.Path)
+						report.printf("  HTTPS endpoint: %q method=%q path=%q (all ports; plain HTTP is not path-filtered)\n", rule.Domain, endpoint.Method, endpoint.Path)
 					}
 				}
 				count++
 				continue
 			}
 			entry.Minimize()
-			fmt.Fprintf(output, "  %s: %s\n", group.label, entry.Pack())
+			report.printf("  %s: %s\n", group.label, entry.Pack())
 			count++
 		}
 	}
 	if count == 0 {
-		fmt.Fprintln(output, "  (none)")
+		report.println("  (none)")
 	}
-	fmt.Fprintf(output, "Bundled and inherited grants are not listed here; see them with: nono profile show %s-chatgpt\n", agent)
-	return nil
+	report.printf("Bundled and inherited grants are not listed here; see them with: nono profile show %s-chatgpt\n", agent)
+	return report.err
 }

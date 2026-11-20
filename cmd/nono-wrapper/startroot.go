@@ -158,8 +158,10 @@ func confirmConfigRepos(stdin io.Reader, stderr io.Writer, interactive bool, sco
 	if !interactive {
 		return fmt.Errorf("%s contains configuration repositories:\n%s%s", scope.subject, list.String(), hint)
 	}
-	fmt.Fprintf(stderr, "nono-wrapper: %s contains configuration repositories:\n%s"+
-		"The agent would get %s access to them as well.\nInclude them? [y/N] ", scope.subject, list.String(), scope.access)
+	if _, err := fmt.Fprintf(stderr, "nono-wrapper: %s contains configuration repositories:\n%s"+
+		"The agent would get %s access to them as well.\nInclude them? [y/N] ", scope.subject, list.String(), scope.access); err != nil {
+		return err
+	}
 	answer, err := bufio.NewReader(stdin).ReadString('\n')
 	if err != nil && !errors.Is(err, io.EOF) {
 		return err

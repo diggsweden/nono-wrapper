@@ -67,14 +67,14 @@ func testNativePublicKeySigning(t *testing.T, root, project, wrapper string, env
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
+	defer closeFixture(t, listener)
 	go func() {
 		for {
 			conn, err := listener.Accept()
 			if err != nil {
 				return
 			}
-			go func() { defer conn.Close(); _ = agent.ServeAgent(keyring, conn) }()
+			go func() { defer func() { _ = conn.Close() }(); _ = agent.ServeAgent(keyring, conn) }()
 		}
 	}()
 	probeEnv := append([]string{}, env...)

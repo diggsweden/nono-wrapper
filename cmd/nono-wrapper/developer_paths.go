@@ -111,7 +111,7 @@ func prepareDeveloperPaths(protected []pathRule) ([]pathRule, error) {
 
 // Create a declared writable file without truncating an existing log or
 // following an alias into credentials or code. No content is written here.
-func prepareRuntimeFile(path string) error {
+func prepareRuntimeFile(path string) (result error) {
 	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
 		return invalidConfig{fmt.Errorf("prepared file must be regular and not a symlink: %q", path)}
 	} else if err != nil && !os.IsNotExist(err) {
@@ -124,7 +124,7 @@ func prepareRuntimeFile(path string) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer closeFile(file, &result)
 	info, err := file.Stat()
 	if err != nil {
 		return err

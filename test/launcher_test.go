@@ -48,14 +48,19 @@ func TestMain(m *testing.M) {
 	os.Exit(runTests(m))
 }
 
-func runTests(m *testing.M) int {
+func runTests(m *testing.M) (status int) {
 	// Build the real CLI once. Tests exercise it as a process, including signals.
 	root, err := os.MkdirTemp("", "nono-wrapper-tests-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	defer os.RemoveAll(root)
+	defer func() {
+		if err := os.RemoveAll(root); err != nil {
+			fmt.Fprintln(os.Stderr, "remove test build:", err)
+			status = 1
+		}
+	}()
 	output, err := exec.Command("go", "env", "-json", "GOCACHE", "GOMODCACHE", "GOROOT").Output()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "go env:", err)
@@ -654,13 +659,13 @@ func TestLauncherSSHAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
+	t.Cleanup(func() { removeFixture(t, dir) })
 	socket := filepath.Join(dir, "agent")
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { listener.Close() })
+	t.Cleanup(func() { closeFixture(t, listener) })
 	public, private := filepath.Join(dir, "id.pub"), filepath.Join(dir, "id")
 	for _, path := range []string{public, private} {
 		writeLauncherFixture(t, path, "key\n")

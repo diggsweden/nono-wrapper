@@ -68,7 +68,7 @@ func installProfiles(ctx context.Context, stdout, stderr io.Writer) error {
 				return fmt.Errorf("nono %s: %w", strings.Join(args, " "), err)
 			}
 			delay := time.Duration(attempt) * time.Second
-			fmt.Fprintf(stderr, "Registry DNS timeout; retrying in %s (attempt %d/3).\n", delay, attempt+1)
+			_, _ = fmt.Fprintf(stderr, "Registry DNS timeout; retrying in %s (attempt %d/3).\n", delay, attempt+1)
 			timer := time.NewTimer(delay)
 			select {
 			case <-ctx.Done():
@@ -93,7 +93,9 @@ func installProfiles(ctx context.Context, stdout, stderr io.Writer) error {
 			if err := run(stdout, "remove", "nolabs-ai/opencode-v1"); err != nil {
 				return err
 			}
-			fmt.Fprintln(stdout, "Removed the retired OpenCode 1 pack; review custom profiles that extend it.")
+			if _, err := fmt.Fprintln(stdout, "Removed the retired OpenCode 1 pack; review custom profiles that extend it."); err != nil {
+				return err
+			}
 		}
 	}
 	for _, pack := range packs {
@@ -126,8 +128,8 @@ func installProfiles(ctx context.Context, stdout, stderr io.Writer) error {
 			return err
 		}
 	}
-	fmt.Fprintf(stdout, "Profiles: %s\nDefault profiles verified: opencode-chatgpt, codex-chatgpt\nNext: nono-wrapper doctor\n", directory)
-	return nil
+	_, err = fmt.Fprintf(stdout, "Profiles: %s\nDefault profiles verified: opencode-chatgpt, codex-chatgpt\nNext: nono-wrapper doctor\n", directory)
+	return err
 }
 
 // nonoConfigHome is the configuration root nono uses on Linux and macOS.
@@ -173,18 +175,17 @@ func bundledPacks() ([][2]string, error) {
 
 // replaceFile writes beside the destination and renames over it, so readers
 // never see a partial profile and a symlink there is replaced, not followed.
-func replaceFile(path string, data []byte) error {
+func replaceFile(path string, data []byte) (result error) {
 	temporary, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
 		return err
 	}
-	defer os.Remove(temporary.Name())
+	defer removeFile(temporary.Name(), &result)
+	defer closeFile(temporary, &result)
 	if _, err := temporary.Write(data); err != nil {
-		temporary.Close()
 		return err
 	}
 	if err := temporary.Chmod(0o644); err != nil {
-		temporary.Close()
 		return err
 	}
 	if err := temporary.Close(); err != nil {

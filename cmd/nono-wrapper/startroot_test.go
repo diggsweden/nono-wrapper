@@ -45,7 +45,11 @@ func TestConfigReposSkipsUnreadableDirectories(t *testing.T) {
 	if err := os.Chmod(filepath.Join(root, "volume"), 0); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.Chmod(filepath.Join(root, "volume"), 0o700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(filepath.Join(root, "volume"), 0o700); err != nil {
+			t.Error(err)
+		}
+	})
 	got, err := configRepos(root, configRepoDepth)
 	if err != nil || !slices.Equal(got, []string{filepath.Join(root, "team-config")}) {
 		t.Fatalf("got %q, %v", got, err)
