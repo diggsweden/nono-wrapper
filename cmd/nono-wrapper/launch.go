@@ -650,8 +650,11 @@ func sshAgentArgs() []string {
 // nono cannot authenticate to an upstream proxy, so credentials in the URL are
 // dropped; the returned name says which variable held them.
 func upstreamProxyArgs(blockNetwork bool) ([]string, string, error) {
-	if blockNetwork || os.Getenv("NONO_UPSTREAM_PROXY") != "" {
+	if blockNetwork {
 		return nil, "", nil
+	}
+	if os.Getenv("NONO_UPSTREAM_PROXY") != "" {
+		return appendUpstreamBypass(nil), "", nil
 	}
 	var name, value string
 	for _, name = range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"} {
@@ -683,5 +686,28 @@ func upstreamProxyArgs(blockNetwork bool) ([]string, string, error) {
 	if proxy.User != nil {
 		credentials = name
 	}
-	return []string{"--upstream-proxy", net.JoinHostPort(proxy.Hostname(), port)}, credentials, nil
+	return appendUpstreamBypass([]string{"--upstream-proxy", net.JoinHostPort(proxy.Hostname(), port)}), credentials, nil
+}
+
+// Import plain hostnames only. nono matches them exactly; translating a port,
+// CIDR, or wildcard as a hostname could route more traffic than intended.
+func appendUpstreamBypass(args []string) []string {
+	if os.Getenv("NONO_UPSTREAM_BYPASS") != "" {
+		return args
+	}
+	value := os.Getenv("NO_PROXY")
+	if value == "" {
+		value = os.Getenv("no_proxy")
+	}
+	var hosts []string
+	for entry := range strings.SplitSeq(value, ",") {
+		host := strings.ToLower(strings.TrimSpace(entry))
+		if validHostname(host) && net.ParseIP(host) == nil {
+			hosts = append(hosts, host)
+		}
+	}
+	if len(hosts) != 0 {
+		args = append(args, "--upstream-bypass", strings.Join(hosts, ","))
+	}
+	return args
 }

@@ -204,8 +204,9 @@ not fix the sandbox's dynamic-port requirement. Persisting a service port or
 proxy environment configures the shared service, not standalone servers;
 the [network guide][v2-network] makes this distinction explicit. The wrapper
 therefore uses the per-invocation `--standalone` flag and nono isolation,
-without changing global OpenCode service settings. `NO_PROXY` alone changes
-proxy routing; it does not grant a denied socket operation.
+without changing global OpenCode service settings. The wrapper can import
+[`NO_PROXY` for upstream routing](configuration.md#outbound-proxy), but this
+does not grant a denied socket operation.
 
 The older `/docs/` pages describe different flags and configuration. Use the
 `/v2/docs/` pages and the pinned source when checking these workflows.

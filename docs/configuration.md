@@ -472,9 +472,17 @@ notice: a proxy that requires them refuses the agent's requests. HTTPS/SOCKS
 proxy transports, paths other than `/`, query strings and invalid ports are
 rejected. A configured proxy that cannot
 be imported, or a failed profile inspection, stops startup instead of using a
-direct route. The proxy URL is never printed in diagnostics. `NO_PROXY` is
-not translated: use `NONO_UPSTREAM_BYPASS` for hosts that must be reached
-directly.
+direct route. The proxy URL is never printed in diagnostics.
+
+When the wrapper imports `HTTPS_PROXY` or `HTTP_PROXY` (including their
+lowercase forms), or `NONO_UPSTREAM_PROXY` is set, it imports comma-separated
+hostnames from `NO_PROXY` (or `no_proxy` if `NO_PROXY` is empty). Nono matches these
+names exactly: `registry.digg.se` does not match its subdomains. Wildcards,
+leading-dot suffixes, IP addresses, CIDR ranges and port-qualified entries
+are not imported. Set `NONO_UPSTREAM_BYPASS` explicitly to override the import.
+This import does not run for a profile that blocks the network or for an
+upstream proxy configured only in the profile. These exceptions only skip
+the upstream proxy; nono's own network policy still applies.
 
 ### Custom extending profiles
 
