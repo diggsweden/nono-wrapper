@@ -9,8 +9,12 @@
 [settings]
 # Supply-chain quarantine: refuse tool releases younger than 7 days.
 minimum_release_age = "7d"
+# These exact releases are reviewed and pinned from Codefloe.
+minimum_release_age_excludes = ["forgejo:itiquette/nanolinter", "forgejo:itiquette/gommitlint"]
 # Keep explicit versions below without generating a host-tool lockfile.
 lockfile = false
+# Offline checks must not install tools implicitly.
+exec_auto_install = false
 
 [tools]
 # Runtimes
@@ -22,7 +26,24 @@ nono = "0.81.0"
 just = "1.59.0"
 
 # Lint
+"forgejo:itiquette/nanolinter" = { version = "0.94.13", os = ["linux"], api_url = "https://codefloe.com/api/v1" }
+"forgejo:itiquette/gommitlint" = { version = "0.94.3", os = ["linux"], api_url = "https://codefloe.com/api/v1" }
 "aqua:koalaman/shellcheck" = "0.11.0"
+"aqua:golangci/golangci-lint" = "2.15.0"
+"aqua:rhysd/actionlint" = "1.7.12"
+"aqua:mvdan/sh" = "3.14.1"
+"aqua:rvben/rumdl" = "0.3.4"
+"aqua:google/yamlfmt" = "0.21.0"
+"aqua:tamasfe/taplo" = "0.10.0"
+"aqua:hadolint/hadolint" = "2.15.1"
+"aqua:zricethezav/gitleaks" = "8.30.1"
+"aqua:opengrep/opengrep" = "1.33.1"
+"aqua:google/osv-scanner" = "2.7.1"
+"aqua:aquasecurity/trivy" = "0.76.2"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.9.0"
+"aqua:lycheeverse/lychee" = "0.24.2"
+uv = "0.13.8"
+"pipx:reuse" = { version = "6.3.0", uvx = "true", extras = "charset-normalizer" }
 
 [hooks]
 # Prepare pinned Go dependencies so local checks can run offline.

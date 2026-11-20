@@ -16,10 +16,11 @@ NC := "\\033[0m"
 scripts := "test/suite.sh test/http-check.sh test/image-inputs.sh test/prepare.sh test/containers.sh test/container-suite.sh test/install-deps.sh test/install-packs.sh test/require-container.sh test/require-linux.sh test/require-podman.sh test/verify-reproducible.sh test/apparmor-setup.sh"
 routine := "ubuntu-26.04 opensuse-leap-16"
 image_tag_format := "{{.Repository}}:{{.Tag}}"
+tool_args_help := 'Arguments forwarded to Nanolinter; use --help for options'
 
 [private]
 default:
-    @printf ' {{ CYAN }}nono-wrapper recipes{{ NC }}\n\n Quick start: {{ GREEN }}mise trust · just install-dev-tools · just verify{{ NC }}\n Argument help: just --usage <recipe>\n ▪ main job of its group\n\n'
+    @printf ' {{ CYAN }}nono-wrapper recipes{{ NC }}\n\n Quick start: {{ GREEN }}mise trust · just install-dev-tools · just doctor · just verify{{ NC }}\n Argument help: just --usage <recipe>\n ▪ main job of its group\n\n'
     @"{{ just_executable() }}" --justfile "{{ justfile() }}" --list --unsorted --list-heading ''
 
 # Announce the selected work before it starts.
@@ -45,14 +46,35 @@ help recipe="":
 # Select this project's tools even when other tools are configured globally.
 [doc('▪ Install pinned tools')]
 [group('setup')]
-install-dev-tools: (_job "install-dev-tools" "tools=checkout-pinned nono/Go/Just/ShellCheck; agents=provided by DevBase; scope=user installation; network=allowed")
-    @command -v mise >/dev/null 2>&1 || { printf 'mise is required; see docs/install.md. On macOS: sudo port install mise\n' >&2; exit 127; }
-    mise --cd {{ quote(justfile_directory()) }} install nono go just aqua:koalaman/shellcheck
+install-dev-tools: (_job "install-dev-tools" "tools=checkout-pinned build and lint tools; agents=provided by DevBase; scope=user installation; network=allowed")
+    #!/usr/bin/env bash
+    set -euo pipefail
+    command -v mise >/dev/null 2>&1 || { printf 'mise is required; see docs/install.md. On macOS: sudo port install mise\n' >&2; exit 127; }
+    if [[ $(uname -s) != Linux ]]; then
+        mise install nono go just aqua:koalaman/shellcheck
+        exit
+    fi
+    pins=$(mise ls --local --no-header | awk '!seen[$1]++ { printf "%s ", $1 }')
+    read -r -a tools <<< "$pins"
+    ((${#tools[@]} > 0)) || { printf 'No checkout tools found in .mise.toml\n' >&2; exit 1; }
+    mise install "${tools[@]}"
+
+# Show the selected lint checks and missing tools on Linux.
+[arg('args', help=tool_args_help)]
+[group('setup')]
+doctor *args:
+    @mise exec -- nanolinter doctor "$@"
+
+# Check that every tool in the selected lint plan is installed on Linux.
+[arg('args', help=tool_args_help)]
+[group('setup')]
+check-tools *args:
+    @mise exec -- nanolinter check-tools --required-for-plan "$@"
 
 # Everyday local checks; no containers or network required.
 [doc('▪ Run native lint and tests')]
 [group('development')]
-verify: (_job "verify" "checks=shell/Go lint + launcher/probe unit contracts; execution=native; network=none") lint test-unit
+verify: (_job "verify" "checks=offline lint + launcher/probe unit contracts; execution=native; network=none") lint-offline test-unit
 
 # Isolated launcher contracts plus probe parsers, protocol and socket checks.
 # Includes temporary install/cleanup fixtures; no agents, containers or network.
@@ -161,18 +183,180 @@ test-clean:
         done
     fi
 
-# Check container scripts, Go formatting and Go diagnostics.
-[doc('Check scripts and Go')]
+# ▪ Run the full lint suite; network on Linux.
+[arg('args', help=tool_args_help)]
 [group('lint')]
-lint:
-    shellcheck {{ scripts }}
-    test -z "$(gofmt -l cmd/nono-wrapper docs/manpages test)"
-    GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go vet -mod=readonly ./...
+lint *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export GOTOOLCHAIN=local GOFLAGS=-mod=readonly
+    {{ quote(just_executable()) }} --unstable --fmt --check
+    if [[ $(uname -s) == Linux ]]; then
+        mise exec -- nanolinter verify "$@"
+    else
+        # Codefloe does not yet publish a Nanolinter archive for macOS.
+        shellcheck {{ scripts }}
+        test -z "$(gofmt -l cmd/nono-wrapper docs/manpages test)"
+        GOPROXY=off GOSUMDB=off go vet ./...
+    fi
 
+# Run the offline subset; don't depend on a pre-populated Trivy cache.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-offline *args:
+    GOPROXY=off GOSUMDB=off {{ quote(just_executable()) }} lint --offline --disable-check trivy-fs "$@"
+
+# Run the Go checks selected for this repository, with findings blocking.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-go *args:
+    @mise exec -- nanolinter verify --lang go --disable-check go-vulncheck --require go-vet,go-golangci,go-format "$@"
+
+# Run go vet.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-go-vet *args:
+    @mise exec -- nanolinter lint go-vet "$@"
+
+# Run golangci-lint as a blocking check.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-go-golangci *args:
+    @mise exec -- nanolinter lint go-golangci "$@"
+
+# Check Go formatting.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-go-format *args:
+    @mise exec -- nanolinter lint go-format "$@"
+
+# Check CI workflows.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-actions *args:
+    @mise exec -- nanolinter lint actions "$@"
+
+# Check commit messages.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-commits *args:
+    @mise exec -- nanolinter lint commits "$@"
+
+# Check container definitions.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-container *args:
+    @mise exec -- nanolinter lint container "$@"
+
+# Check REUSE compliance.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-license *args:
+    @mise exec -- nanolinter lint license "$@"
+
+# Check links as a blocking check; network.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-links *args:
+    @mise exec -- nanolinter lint links "$@"
+
+# Check Markdown files.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-markdown *args:
+    @mise exec -- nanolinter lint markdown "$@"
+
+# Check shell scripts.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-shell *args:
+    @mise exec -- nanolinter lint shell "$@"
+
+# Check shell formatting.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-shell-format *args:
+    @mise exec -- nanolinter lint shell-format "$@"
+
+# Check TOML files.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-toml *args:
+    @mise exec -- nanolinter lint toml "$@"
+
+# Check YAML files.
+[arg('args', help=tool_args_help)]
+[group('lint')]
+lint-yaml *args:
+    @mise exec -- nanolinter lint yaml "$@"
+
+[doc('▪ Format Go, shell, Markdown and YAML')]
+[group('lint-fix')]
+[linux]
+lint-fix: lint-go-format-fix lint-shell-format-fix lint-markdown-fix lint-yaml-fix
+
+# The published Nanolinter binary is Linux-only.
 [doc('▪ Format Go code')]
 [group('lint-fix')]
-lint-fix:
-    gofmt -w cmd/nono-wrapper docs/manpages test
+[macos]
+lint-fix: lint-go-format-fix
+
+# Apply Go formatting fixes.
+[group('lint-fix')]
+lint-go-format-fix:
+    @mise exec -- gofmt -w cmd/nono-wrapper docs/manpages test
+
+# Apply Markdown formatting fixes.
+[arg('args', help=tool_args_help)]
+[group('lint-fix')]
+lint-markdown-fix *args:
+    @mise exec -- nanolinter lint markdown --fix "$@"
+
+# Apply shell formatting fixes.
+[arg('args', help=tool_args_help)]
+[group('lint-fix')]
+lint-shell-format-fix *args:
+    @mise exec -- nanolinter lint shell-format --fix "$@"
+
+# Apply YAML formatting fixes.
+[arg('args', help=tool_args_help)]
+[group('lint-fix')]
+lint-yaml-fix *args:
+    @mise exec -- nanolinter lint yaml --fix "$@"
+
+[doc('▪ Run the supported security scans; network')]
+[group('security')]
+security: security-secrets security-sast security-govulncheck security-osv security-trivy-fs
+
+# Scan Git history for committed secrets.
+[arg('args', help=tool_args_help)]
+[group('security')]
+security-secrets *args:
+    @mise exec -- nanolinter lint secrets "$@"
+
+# Scan source code with OpenGrep; network.
+[arg('args', help=tool_args_help)]
+[group('security')]
+security-sast *args:
+    @mise exec -- nanolinter lint sast "$@"
+
+# Scan for reachable Go vulnerabilities; network.
+[arg('args', help=tool_args_help)]
+[group('security')]
+security-govulncheck *args:
+    @mise exec -- nanolinter lint go-vulncheck "$@"
+
+# Scan dependencies with OSV-Scanner; network.
+[arg('args', help=tool_args_help)]
+[group('security')]
+security-osv *args:
+    @mise exec -- nanolinter lint osv "$@"
+
+# Scan the repository with Trivy; network.
+[arg('args', help=tool_args_help)]
+[group('security')]
+security-trivy-fs *args:
+    @mise exec -- nanolinter lint trivy-fs "$@"
 
 # Compile the host executable into the ignored build directory.
 [doc('▪ Build nono-wrapper')]

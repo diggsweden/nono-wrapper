@@ -1,53 +1,53 @@
 # SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
 # SPDX-License-Identifier: CC0-1.0
-
 name: Pull Request
-
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
   workflow_call:
-
 permissions:
   contents: read
-
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   pr-checks:
-    uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@f23f804b729174965efc59f42eab1e90ce82e9d4 # v0.93.2
+    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@b5bc95ee95479516b766cd11da5945730cf71fb6 # v0.94.2
     permissions:
       actions: read
       contents: read
     with:
       project-type: go
-      forge-ci-binary-ref: v0.93.2
-      # Published from the v0.93.2 commit; versioned runtime tags are unavailable.
-      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:9344947d95313b8fee3f318295986353a3232c197124c2b2307fad52a1ee427f
-      # Temporary: re-enable nanolinter after its next release.
-      lint-engine: none
-
+      forge-ci-binary-ref: b5bc95ee95479516b766cd11da5945730cf71fb6
+      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:86627b61f80ff580e01fdac2f04522fdb7e18e68ca154b80587783383c1b35a6
+      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:650d0e9b7ad3b48e852a7be6981d6e04d9454c27d74d2f3a88090224ea521d84
+      lint-engine: nanolinter
+      nanolinter-image: ghcr.io/itiquette/nanolinter:v0.94.13-go@sha256:d366fdce6f3c266755065a4ac5e8457d2aa5693cd398e7a5563d4aba3c4fbed7
+      # The native job runs offline checks, including the newer Gommitlint pin.
+      disable-checks: commits,yaml,toml,markdown,actions,license,container,shell,shell-format,go-format,go-vet,go-golangci,links
+      enforce-lint: true
   test:
     name: Build and test
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Install pinned build tools
         uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
         with:
           version: 2026.10.8
-          install_args: go just aqua:koalaman/shellcheck
+          install_args: >-
+            go just forgejo:itiquette/nanolinter forgejo:itiquette/gommitlint aqua:koalaman/shellcheck aqua:mvdan/sh aqua:golangci/golangci-lint aqua:rhysd/actionlint aqua:rvben/rumdl aqua:google/yamlfmt aqua:tamasfe/taplo aqua:hadolint/hadolint aqua:zricethezav/gitleaks uv pipx:reuse
       - name: Download Go dependencies
         run: go mod download
-      - name: Lint scripts and Go
-        run: just lint
+      - name: Run offline lint plan
+        run: just lint-offline --disable-check sast,osv,go-vulncheck
       - name: Run isolated unit tests
         run: just test-unit
       - name: Build wrapper

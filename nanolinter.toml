@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+
+# Shared local and CI plan. The Forge CI PR job owns network-backed scans;
+# the native job runs the offline checks with Mise-pinned tools.
+[verify]
+checks = [
+  "commits", "yaml", "toml", "markdown", "actions", "license", "container",
+  "shell", "shell-format", "go-format", "go-vet", "go-golangci",
+  "secrets", "sast", "osv", "trivy-fs", "go-vulncheck", "links",
+]
+
+[policy]
+# Report the existing Go lint backlog without weakening go vet or formatting.
+# `just lint-go` is the blocking check when working through that backlog.
+warn = ["links", "sast", "go-golangci"]
+
+[linters.shell-format.settings]
+"shfmt.indent" = 2
