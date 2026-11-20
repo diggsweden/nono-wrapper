@@ -14,7 +14,7 @@ lockfile = false
 
 [tools]
 # Runtimes
-go = "1.27.3"
+go = "1.27.4"
 # Sandbox runtime the wrapper drives.
 nono = "0.81.0"
 

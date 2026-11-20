@@ -480,7 +480,7 @@ records before testing the agents. A pin change for another distribution does
 not invalidate this image.
 
 The probe helper (`test/probe.go`) uses only Go's standard library. Image
-preparation requires Go 1.27.2 or newer on the host and cross-compiles a
+preparation requires Go 1.27.4 or newer on the host and cross-compiles a
 static Linux x86_64 `nono-wrapper` and `agent-probe`; Go is not needed inside
 the containers. The helper owns the Codex app-server exchange, browser-login
 callback checks, socket probes and installed-pack validation. The container
