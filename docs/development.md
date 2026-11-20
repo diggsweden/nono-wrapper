@@ -263,7 +263,22 @@ credential-free diagnostics. macOS/WSL2 Git SSH integration remains untested.
 
 ## GitHub checks and releases
 
-.github/workflows/pullrequest.yml` runs on pull requests and pushes to
+Use `just upgrade-check` to report outdated pins and `just upgrade` to update
+them. The latter asks for confirmation, then updates the Go patch version,
+checkout-local Mise tools, Go modules, test-image digests, and Actions pins.
+The steps are also available separately as `upgrade-go`, `upgrade-mise`,
+`upgrade-deps`, `upgrade-containers` and `upgrade-actions`. Container updates
+need Skopeo; action updates need Bash 4+, Git, curl and jq. The image recipe
+does not change version tags. If a dated snapshot loses its amd64 manifest,
+select a new dated tag with amd64 support instead of using `latest`.
+OpenGrep stays on 1.33.1 until the Aqua backend can install 2.x and the
+new version has been checked with the pinned Nanolinter.
+
+Review the diff and run `just verify` after upgrading. Update Forge CI and
+its runtime image digests together in a separate, reviewed change. Test
+tool archives and signed agent pack pins are not moved by `just upgrade`.
+
+`.github/workflows/pullrequest.yml` runs on pull requests and pushes to
 `main`. Digg Sweden's Forge CI v0.94.2 runs the security checks through the
 digest-pinned Nanolinter Go image. The native job runs offline lint, validates
 the local GoReleaser configuration, runs the isolated unit suite and builds

@@ -368,6 +368,80 @@ release-snapshot: release-check verify
 release-check:
     mise exec -- goreleaser check
 
+# Upgrade independent pins. Forge CI and its runtime images move together by review.
+[confirm("Upgrade Go, tools, modules, test image digests and action pins?")]
+[doc('▪ Upgrade dependencies and pins; network')]
+[group('dependencies')]
+upgrade: upgrade-go upgrade-mise upgrade-deps upgrade-containers upgrade-actions
+
+# Report pending updates without changing pins; network.
+[group('dependencies')]
+upgrade-check:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    status=0
+    bash scripts/dev/upgrade-go-version.sh --check || status=1
+    "{{ just_executable() }}" upgrade-list || status=1
+    GOTOOLCHAIN=local mise exec -- go list -mod=readonly -m -u -f '{{{{if and .Update (not .Indirect)}}{{{{.Path}} {{{{.Version}} -> {{{{.Update.Version}}{{{{end}}' all || status=1
+    bash scripts/dev/upgrade-container-digests.sh --check test/images || status=1
+    bash scripts/dev/upgrade-actions.sh --check .github/workflows/*.yml || status=1
+    exit "$status"
+
+# Upgrade the stable Go patch within this Forge CI runtime series; network.
+[group('dependencies')]
+upgrade-go:
+    bash scripts/dev/upgrade-go-version.sh
+
+# List the checkout tools that can move without a toolchain or backend change.
+[private]
+_upgrade-mise-tools:
+    @mise ls --local --no-header | awk '$1 != "go" && $1 != "aqua:opengrep/opengrep" && !seen[$1]++ { printf "%s ", $1 }'
+
+# Upgrade the tools pinned by this checkout; network.
+[group('dependencies')]
+upgrade-mise:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    pins=$({{ quote(just_executable()) }} _upgrade-mise-tools)
+    read -r -a tools <<< "$pins"
+    ((${#tools[@]} > 0)) || { printf 'No checkout tools found in .mise.toml\n' >&2; exit 1; }
+    printf 'Holding OpenGrep: the aqua recipe cannot install 2.x.\n'
+    mise upgrade --bump "${tools[@]}"
+    mise trust .mise.toml
+
+# List outdated tools eligible for automatic upgrade; network.
+[group('dependencies')]
+upgrade-list:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    pins=$({{ quote(just_executable()) }} _upgrade-mise-tools)
+    read -r -a tools <<< "$pins"
+    ((${#tools[@]} > 0)) || { printf 'No checkout tools found in .mise.toml\n' >&2; exit 1; }
+    printf 'Holding OpenGrep: the aqua recipe cannot install 2.x.\n'
+    mise outdated --local --bump "${tools[@]}"
+
+# Update the Go module and test dependencies; network.
+[group('dependencies')]
+upgrade-deps:
+    GOTOOLCHAIN=local mise exec -- go get -u -t ./...
+    "{{ just_executable() }}" tidy
+    @test "$(sed -n 's/^go \([0-9.]*\)$/\1/p' go.mod)" = "$(sed -n 's/^go = "\([0-9.]*\)"$/\1/p' .mise.toml)" || { printf 'Dependency upgrade changed the Go requirement; review both pins and the Forge CI runtime.\n' >&2; exit 1; }
+
+# Tidy the Go module; network if dependencies are not cached.
+[group('dependencies')]
+tidy:
+    GOTOOLCHAIN=local mise exec -- go mod tidy -v
+
+# Refresh test image digests without moving their version tags; needs Skopeo.
+[group('dependencies')]
+upgrade-containers:
+    bash scripts/dev/upgrade-container-digests.sh test/images
+
+# Update Actions within their pinned major; needs Bash 4+, Git, curl and jq.
+[group('dependencies')]
+upgrade-actions:
+    bash scripts/dev/upgrade-actions.sh .github/workflows/*.yml
+
 # Compile the host executable into the ignored build directory.
 [doc('▪ Build nono-wrapper')]
 [group('build')]
