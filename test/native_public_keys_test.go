@@ -62,7 +62,8 @@ func testNativePublicKeySigning(t *testing.T, root, project, wrapper string, env
 	if err := keyring.Add(agent.AddedKey{PrivateKey: private}); err != nil {
 		t.Fatal(err)
 	}
-	socket := filepath.Join(root, "signing-agent.sock")
+	// Keep the Unix socket address short even in deeply nested checkouts.
+	socket := filepath.Join(osTempDir(t), "agent.sock")
 	listener, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
