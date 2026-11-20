@@ -6,7 +6,7 @@ SPDX-License-Identifier: CC0-1.0
 
 # OpenCode 2, private loopback and login
 
-OpenCode **2.2.5** with **`nolabs-ai/opencode` 0.4.2** is the tested baseline.
+OpenCode **2.3.2** with **`nolabs-ai/opencode` 0.4.2** is the tested baseline.
 Only OpenCode 2 is supported.
 The v2 pack supports 2.1.0 and later; upstream does not support 2.0.x.
 
@@ -198,8 +198,8 @@ private server password itself.
 ## Why not just configure the shared service?
 
 The v2 [CLI guide][v2-cli] offers `opencode service set disabled true` as
-another way to select private servers. In 2.2.5 that selects the same
-standalone implementation, which starts `serve --stdio --port 0`. It does
+another way to select private servers. Standalone launches still need a
+dynamically allocated port. Changing that setting does
 not fix the sandbox's dynamic-port requirement. Persisting a service port or
 proxy environment configures the shared service, not standalone servers;
 the [network guide][v2-network] makes this distinction explicit. The wrapper
@@ -233,8 +233,8 @@ still need account-backed validation. Native macOS/WSL2 behavior remains a
 separate validation target.
 
 Sources: [official pack](https://nono.sh/docs/cli/clients/opencode),
-[server implementation](https://github.com/anomalyco/opencode/blob/v2.2.5/packages/cli/src/server-process.ts),
-[ChatGPT integration](https://github.com/anomalyco/opencode/blob/v2.2.5/packages/core/src/plugin/provider/chatgpt.ts).
+[server implementation](https://github.com/anomalyco/opencode/blob/v2.3.2/packages/cli/src/server-process.ts),
+[ChatGPT integration](https://github.com/anomalyco/opencode/blob/v2.3.2/packages/core/src/plugin/provider/chatgpt.ts).
 
 [namespaces]: https://nono.sh/docs/cli/features/namespace-isolation
 [wsl2]: https://nono.sh/docs/cli/internals/wsl2-feature-matrix

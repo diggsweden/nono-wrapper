@@ -7,4 +7,4 @@
 # Keep these paired with test/tools. Only OpenCode 2 is supported.
 # One `namespace/name version` per line.
 nolabs-ai/opencode 0.4.2
-nolabs-ai/codex 0.2.3
+nolabs-ai/codex 0.2.4

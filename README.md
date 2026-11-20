@@ -31,7 +31,7 @@ You need:
   and `~/.local/bin` on `PATH`.
 - OpenCode 2 and/or Codex on `PATH`. Any installer works; DevBase, Digg's
   developer-machine setup, provides them but is not required. This checkout
-  installs the wrapper, not the agents. OpenCode **2.2.5** is the tested
+  installs the wrapper, not the agents. OpenCode **2.3.2** is the tested
   baseline, and the wrapper refuses other major versions.
 
 Follow [Install](docs/install.md) for the details. From the checkout, the
@@ -40,7 +40,7 @@ short version is:
 ```sh
 mise trust
 mise install nono go just
-mise use -g opencode@2.2.7
+mise use -g opencode@2.3.2
 mise use -g nono@0.82.0
 just install-local
 nono-wrapper doctor opencode
@@ -211,7 +211,7 @@ profile nono-local-userns /absolute/path/to/nono flags=(unconfined) {
 ```
 
 **Mise upgrades:** an exact executable path authorizes only that installed
-version. To keep the rule working across upgrades such as 0.81.0 to 0.84.0,
+version. To keep the rule working across nono upgrades,
 replace only the version directory with AppArmor's `*` wildcard. For a
 standard Mise installation, the profile header would be:
 

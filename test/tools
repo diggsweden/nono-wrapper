@@ -13,6 +13,6 @@
 # renovate: datasource=github-release-attachments depName=nolabs-ai/nono
 nono v0.82.0 2d81384d9025c7ff9c9e29b8f5e83d39cc6739ba37ba8a0c50fe50ceea4653de
 # renovate: datasource=github-release-attachments depName=openai/codex
-codex rust-v0.163.0 beb339e8ecd9ba057a6bb2dc81ad8ca474812edfbf0fc5056ca818797648dde4
+codex rust-v0.171.0 01baa2e47809f8597be5b2f8abd4e4dfe3fb5bcb6e504c2fbaaad97056c15e8d
 # renovate: datasource=github-release-attachments depName=anomalyco/opencode
-opencode v2.2.5 09f44302c10fd036912f59c81fd1aef5df45dd06f649197f9dfc9bbe2a79614e
+opencode v2.3.2 563b5d663637226b6e3bb4bb6803281bc39b0d2cd88db06d674b6420aab009b0

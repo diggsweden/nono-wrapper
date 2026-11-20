@@ -354,7 +354,7 @@ updating Forge CI. Its current production flow accepts stable versions only.
 Use the tested OpenCode 2 CLI for the fixture installation:
 
 ```sh
-mise exec opencode@2.2.5 -- just test-native
+mise exec opencode@2.3.2 -- just test-native
 ```
 
 On Linux the v2 probe first runs online/offline `session list --format json`
@@ -587,15 +587,21 @@ and warm while refusing a dedicated credential file. Neither needs registry
 credentials or external downloads during execution.
 
 The Gradle fixture normally checks startup with `--version`. To run the actual
-offline task probe, use `NONO_TEST_GRADLE_BUILD=1 just test-native`. This still
-fails with nono 0.81.0's wildcard-IP/FileLockContentionHandler socket limitation,
-even with private loopback and writable caches; it is not a passing build claim.
+offline task probe, use `NONO_TEST_GRADLE_BUILD=1 just test-native`. It failed
+on nono 0.81.0 because of a Gradle wildcard-IP/FileLockContentionHandler socket
+limitation, even with private loopback and writable caches. The 0.82.0 smoke
+run checked startup only, not the full Gradle build.
 
 Container preparation and execution explicitly use the local rootless engine
 and Linux amd64 images, rejecting a foreign architecture before execution.
 Preparation continues other distributions after a failed pull/build and exits
-nonzero with the failed names. Tumbleweed now pins the available 20261103 image;
-registry labels identify the openSUSE build and inspection confirms linux/amd64.
+nonzero with the failed names. See `test/images` for the current dated
+Tumbleweed tag and digest.
+
+The offline Ubuntu 26.04 container suite passed with nono 0.82.0,
+OpenCode 2.3.2 and pack 0.4.2, and Codex 0.171.0 and pack 0.2.4. The
+Linux native suite also passed with nono 0.82.0 and OpenCode 2.3.2 before
+the Codex upgrade. macOS, WSL2 and authenticated sessions were not rerun.
 
 The network-enabled routine suite passed with nono 0.81.0, OpenCode 2.2.5,
 the OpenCode 0.4.2 pack, Codex 0.163.0 and the Codex 0.2.3 pack on Ubuntu
@@ -641,9 +647,9 @@ resolved that startup restriction, and the native integration suite passed.
 Rootless Ubuntu/openSUSE
 containers do permit the namespaces and passed the updated standalone and
 proxy tests with the normal container security settings. Native macOS/WSL2
-integration has not been rerun for 0.81.0. The v2 documentation review found
-no standalone fixed-port or Unix-socket configuration in pinned 2.2.5;
-`service set disabled true` uses the same dynamic-port standalone path.
+integration has not been rerun for 0.82.0. See
+[OpenCode server setup](opencode.md#why-not-just-configure-the-shared-service)
+for the distinction between shared and standalone server settings.
 
 Interactive TUIs and approval prompts, completed OAuth/token exchange and
 authenticated model sessions need separate validation on both platforms.

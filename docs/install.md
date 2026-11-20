@@ -193,10 +193,10 @@ that container-test baseline.
 | Component | Version |
 | --- | --- |
 | nono | 0.82.0 |
-| OpenCode 2 CLI (test baseline) | 2.2.5 |
+| OpenCode 2 CLI (test baseline) | 2.3.2 |
 | Official OpenCode 2 pack (`nolabs-ai/opencode`) | 0.4.2 |
-| Codex CLI (container tests) | 0.163.0 |
-| Official Codex pack | 0.2.3 |
+| Codex CLI (container tests) | 0.171.0 |
+| Official Codex pack | 0.2.4 |
 
 The official `nolabs-ai/opencode` 0.4.2 pack requires OpenCode 2.1.0 or later;
 2.0.x is not supported upstream. Keep the CLI and pack versions paired.

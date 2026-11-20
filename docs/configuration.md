@@ -87,7 +87,7 @@ rules. The paths come from the pinned agent executables; review them when
 upgrading either CLI. An agent request that nono refuses receives a 403 with
 the body `{"error":"Forbidden"}`.
 
-OpenCode 2.2.5's token-sharing flow uses `api.openai.com` for model traffic.
+OpenCode's ChatGPT token-sharing flow uses `api.openai.com` for model traffic.
 The `chatgpt.com` host also remains available for ChatGPT model traffic. Only OpenCode
 2 is supported; its policy does not include legacy Codex login endpoints.
 See [OpenCode versions and server setup](opencode.md).

@@ -340,7 +340,7 @@ configured provider.
 The ChatGPT profiles allow `chatgpt.com` and `auth.openai.com`, limited to
 the requests listed under [Network profiles](configuration.md#network-profiles).
 Codex browser callbacks use TCP port 1455, with 1457 as a fallback. These are
-listen-only grants, not general outbound port access. OpenCode 2.2.5 chooses
+listen-only grants, not general outbound port access. OpenCode chooses
 a dynamic callback port, which `login opencode` grants for its session only.
 No private namespace or AppArmor change is needed to sign in.
 
