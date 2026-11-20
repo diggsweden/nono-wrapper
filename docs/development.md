@@ -171,6 +171,8 @@ machine-local mise overrides (`.mise.local.toml`, `mise.local.toml`,
 | `just lint-fix` | format Go and, on Linux, shell, YAML and Markdown | no |
 | `just lint` | Nanolinter lint and security plan on Linux | yes |
 | `just lint-offline` | lint without live lookups or cache-dependent Trivy scans | no |
+| `just release-check` | validate the local GoReleaser configuration | no |
+| `just release-snapshot` | build unsigned archives in `dist/` without publishing | build dependencies only |
 | `just test-unit` | unit and native CLI/installer contract checks | no |
 | `just test-native` | isolated native installation, offline profiles, real agent startup and Codex execution | pack installation only |
 | `just test-prepare` | build the routine images with the wrapper, pinned tools and official packs | yes |
@@ -263,7 +265,9 @@ credential-free diagnostics. macOS/WSL2 Git SSH integration remains untested.
 
 .github/workflows/pullrequest.yml` runs on pull requests and pushes to
 `main`. Digg Sweden's Forge CI v0.94.2 runs the security checks through the
-digest-pinned Nanolinter Go image. The native job runs offline lint, the isolated unit suite and a native build. On Linux, `just lint` uses the
+digest-pinned Nanolinter Go image. The native job runs offline lint, validates
+the local GoReleaser configuration, runs the isolated unit suite and builds
+the binary. On Linux, `just lint` uses the
 Codefloe releases pinned in `.mise.toml`. The plan covers Go, shell, workflow,
 container, YAML, TOML, Markdown, license and security checks, and runs the
 separately pinned Gommitlint for commit checks. The
@@ -285,6 +289,13 @@ amd64/arm64 binaries and uploads workflow artifacts. It publishes no
 container image and creates no release tag. Check `source_sha` in the
 downloaded `snapshot-files.json`: Forge CI resolves the selected branch when
 it plans the build, so it may have advanced since dispatch.
+
+For local packaging, `just release-check` validates `.goreleaser.yaml` and
+`just release-snapshot` runs `just verify` before building unsigned archives
+for those same four targets in `dist/`. Archive timestamps come from the
+commit, and tar ownership and permissions are normalized so checkout metadata
+does not change the checksums. This local recipe never publishes and does not
+replace the hosted Forge CI workflows or their artifact declaration.
 
 The release workflow reruns the native checks, then asks Forge CI to prepare a
 signed release commit and final tag, generate the changelog, and publish

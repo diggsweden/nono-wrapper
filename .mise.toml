@@ -45,6 +45,9 @@ just = "1.59.0"
 uv = "0.13.8"
 "pipx:reuse" = { version = "6.3.0", uvx = "true", extras = "charset-normalizer" }
 
+# Local packaging only. Forge CI owns hosted snapshot and release builds.
+"aqua:goreleaser/goreleaser" = "2.20.2"
+
 [hooks]
 # Prepare pinned Go dependencies so local checks can run offline.
 postinstall = "GOTOOLCHAIN=local go mod download"

@@ -4,6 +4,7 @@
 
 # Downloaded tools, compiled wrapper and test helper
 /.cache/
+/dist/
 
 # Host-tool locks are currently disabled; .mise.toml keeps shared versions.
 /mise.lock

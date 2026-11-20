@@ -51,7 +51,7 @@ install-dev-tools: (_job "install-dev-tools" "tools=checkout-pinned build and li
     set -euo pipefail
     command -v mise >/dev/null 2>&1 || { printf 'mise is required; see docs/install.md. On macOS: sudo port install mise\n' >&2; exit 127; }
     if [[ $(uname -s) != Linux ]]; then
-        mise install nono go just aqua:koalaman/shellcheck
+        mise install nono go just aqua:koalaman/shellcheck aqua:goreleaser/goreleaser
         exit
     fi
     pins=$(mise ls --local --no-header | awk '!seen[$1]++ { printf "%s ", $1 }')
@@ -357,6 +357,16 @@ security-osv *args:
 [group('security')]
 security-trivy-fs *args:
     @mise exec -- nanolinter lint trivy-fs "$@"
+
+[doc('Build unsigned local archives in dist/; never publish')]
+[group('release')]
+release-snapshot: release-check verify
+    mise exec -- goreleaser release --snapshot --clean --skip=publish,sign
+
+[doc('Validate the local GoReleaser configuration')]
+[group('release')]
+release-check:
+    mise exec -- goreleaser check
 
 # Compile the host executable into the ignored build directory.
 [doc('▪ Build nono-wrapper')]

@@ -43,11 +43,13 @@ jobs:
         with:
           version: 2026.10.8
           install_args: >-
-            go just forgejo:itiquette/nanolinter forgejo:itiquette/gommitlint aqua:koalaman/shellcheck aqua:mvdan/sh aqua:golangci/golangci-lint aqua:rhysd/actionlint aqua:rvben/rumdl aqua:google/yamlfmt aqua:tamasfe/taplo aqua:hadolint/hadolint aqua:zricethezav/gitleaks uv pipx:reuse
+            go just forgejo:itiquette/nanolinter forgejo:itiquette/gommitlint aqua:koalaman/shellcheck aqua:mvdan/sh aqua:golangci/golangci-lint aqua:rhysd/actionlint aqua:rvben/rumdl aqua:google/yamlfmt aqua:tamasfe/taplo aqua:hadolint/hadolint aqua:zricethezav/gitleaks uv pipx:reuse aqua:goreleaser/goreleaser
       - name: Download Go dependencies
         run: go mod download
       - name: Run offline lint plan
         run: just lint-offline --disable-check sast,osv,go-vulncheck
+      - name: Validate local packaging configuration
+        run: just release-check
       - name: Run isolated unit tests
         run: just test-unit
       - name: Build wrapper
