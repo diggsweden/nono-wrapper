@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
+# SPDX-License-Identifier: CC0-1.0
+
+name: Release Snapshot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/pullrequest.yml
+    permissions:
+      actions: read
+      contents: read
+
+  snapshot:
+    needs: checks
+    if: ${{ github.ref_type == 'branch' }}
+    uses: diggsweden/forge-ci/.github/workflows/release-snapshot-orchestrator.yml@b5bc95ee95479516b766cd11da5945730cf71fb6 # v0.94.2
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    with:
+      branch: ${{ github.ref_name }}
+      forge-ci-binary-ref: b5bc95ee95479516b766cd11da5945730cf71fb6
+      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:86627b61f80ff580e01fdac2f04522fdb7e18e68ca154b80587783383c1b35a6
+      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:650d0e9b7ad3b48e852a7be6981d6e04d9454c27d74d2f3a88090224ea521d84
+      runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:7a58e334fc57f3303dcd3cb177170feed282f5cd9fb02343e1f8543b9b9c30ac
+      runtime-image-go: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:650d0e9b7ad3b48e852a7be6981d6e04d9454c27d74d2f3a88090224ea521d84
+      artifacts-config: .forge-ci/artifacts.yml
+      publish-containers: false
+      publish-files: true
+      sboms: all
