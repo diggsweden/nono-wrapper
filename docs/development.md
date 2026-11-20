@@ -59,16 +59,21 @@ comes from mise, so install it with the other pinned tools first
 mise trust               # after reviewing .mise.toml
 mise install nono go just
 just install-dev-tools   # prepare pinned tools and Go dependencies
+just doctor              # Linux: show the lint plan and tool availability
 just                     # list available recipes
 just build               # build .cache/bin/nono-wrapper
-just lint-fix            # format Go source and tests
+just lint-fix            # apply the repository's formatters
 just verify              # lint and unit tests; no containers or network
 ```
 
 `just verify` is the everyday check before submitting a change. `just lint`
 and `just test-unit` also work separately. Use `mise exec -- just verify`
 when running from a shell without mise activation. Local checks run offline
-after the dependencies have been prepared. `just build` produces the host
+with `just verify` after the dependencies have been prepared. On Linux,
+`just check-tools` checks the tools needed by the full lint plan. Use the
+checkout's Mise pins rather than installing missing linters globally. See
+the [Nanolinter installation guide](https://docs.itiquette.org/nanolinter/install.html)
+for release verification and source builds. `just build` produces the host
 executable; `just install-local` rebuilds it, installs and pins the official
 packs, installs our profiles, and checks their inheritance.
 
@@ -162,8 +167,10 @@ machine-local mise overrides (`.mise.local.toml`, `mise.local.toml`,
 | `just build` | build the host wrapper in `.cache/bin/` | only if Go dependencies are missing |
 | `just install-local` | build/install the wrapper and manual, then run its `install-profiles` | yes |
 | `just verify` | lint and unit tests | no |
-| `just lint-fix` | format Go source and tests with gofmt | no |
-| `just lint` | ShellCheck, Go formatting and go vet | no |
+| `just doctor` / `just check-tools` | inspect the lint plan and its installed tools on Linux | no |
+| `just lint-fix` | format Go and, on Linux, shell, YAML and Markdown | no |
+| `just lint` | Nanolinter lint and security plan on Linux | yes |
+| `just lint-offline` | lint without live lookups or cache-dependent Trivy scans | no |
 | `just test-unit` | unit and native CLI/installer contract checks | no |
 | `just test-native` | isolated native installation, offline profiles, real agent startup and Codex execution | pack installation only |
 | `just test-prepare` | build the routine images with the wrapper, pinned tools and official packs | yes |
@@ -254,20 +261,38 @@ credential-free diagnostics. macOS/WSL2 Git SSH integration remains untested.
 
 ## GitHub checks and releases
 
-`.github/workflows/pullrequest.yml` runs on pull requests and pushes to
-`main`. It calls Digg Sweden's Forge CI v0.91.13 and runs the isolated unit
-suite, `just lint` and native build with the checkout's selected tools. The general
-lint phase is temporarily disabled with `lint-engine: none` while waiting for
-the next nanolinter release; its lint/security checks are not
-running. ShellCheck, Go formatting and vet still run through `just lint`.
-Re-enable that input when the new linter is available. Local
-`just verify` remains the full lint and unit check.
+.github/workflows/pullrequest.yml` runs on pull requests and pushes to
+`main`. Digg Sweden's Forge CI v0.94.2 runs the security checks through the
+digest-pinned Nanolinter Go image. The native job runs offline lint, the isolated unit suite and a native build. On Linux, `just lint` uses the
+Codefloe releases pinned in `.mise.toml`. The plan covers Go, shell, workflow,
+container, YAML, TOML, Markdown, license and security checks, and runs the
+separately pinned Gommitlint for commit checks. The
+image's older Gommitlint does not run. On macOS, where a Nanolinter archive
+is not published, the local recipe still runs ShellCheck, gofmt and Go vet.
 
-The release workflow reruns those checks, then asks Forge CI to prepare a
+Use `just --list` for individual Linux lint recipes such as `just lint-go`,
+`just lint-actions` and `just lint-markdown`. Golangci-lint findings are
+advisory in the full plan until the existing backlog is fixed; `just lint-go`
+runs it as a blocking check. Go vet and Go formatting already block.
+`just security` runs the individual security recipes in order and stops at
+the first failure. Run a specific scan with `just security-secrets`,
+`just security-sast`, `just security-govulncheck`, `just security-osv` or
+`just security-trivy-fs`.
+
+`.github/workflows/release-snapshot.yml` is manual: select a branch in
+GitHub Actions. After the native checks, Forge CI builds unsigned Linux/macOS
+amd64/arm64 binaries and uploads workflow artifacts. It publishes no
+container image and creates no release tag. Check `source_sha` in the
+downloaded `snapshot-files.json`: Forge CI resolves the selected branch when
+it plans the build, so it may have advanced since dispatch.
+
+The release workflow reruns the native checks, then asks Forge CI to prepare a
 signed release commit and final tag, generate the changelog, and publish
 standalone Linux/macOS amd64/arm64 binaries with checksums, Sigstore signatures
 and SBOMs. `.forge-ci/artifacts.yml` selects the Go CLI build; its build-stage
 tests are skipped because the preceding checks already ran them with Just.
+Git commits and tags use SSH signing; release artifacts use Sigstore keyless
+signing through GitHub OIDC, as in the [Forge CI signing example](https://github.com/diggsweden/forge-ci/tree/v0.94.2/examples/signing/sigstore-keyless).
 The binary embeds the profiles and pack pins: `nono-wrapper install-profiles`
 installs them and the signed upstream packs without a checkout, and
 `nono-wrapper man` prints the manual.
