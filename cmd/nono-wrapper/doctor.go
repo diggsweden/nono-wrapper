@@ -28,21 +28,22 @@ func doctor(ctx context.Context, agents []string, output io.Writer) error {
 			return cli.Exit(fmt.Sprintf("unknown agent %q (opencode, codex)", agent), exitUsage)
 		}
 	}
-	nono, err := exec.LookPath("nono")
-	if err != nil {
-		return cli.Exit("nono is not on PATH; install: https://nono.sh/docs/cli/getting_started/installation", exitNotFound)
-	}
-	nono, err = filepath.Abs(nono)
+	entry, err := lookUpNono()
 	if err != nil {
 		return err
 	}
+	resolved, err := resolveExecutable(ctx, "nono", entry)
+	if err != nil {
+		return err
+	}
+	nono := resolved.path
 	// The sandbox probes use these utilities; missing tools must not look like denials.
 	for _, tool := range []string{"curl", "ls", "touch"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			return cli.Exit(tool+" is required for the checks", exitNotFound)
 		}
 	}
-	failed := !checkSetup(ctx, nono, agents, output)
+	failed := !checkSetup(ctx, resolved, agents, output)
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -125,7 +126,8 @@ func doctor(ctx context.Context, agents []string, output io.Writer) error {
 				args = append(args, "--isolate", "net,loopback")
 			}
 			args = append(args, "--allow-cwd", "--", "/bin/sh", "-c", check.script)
-			cmd := exec.CommandContext(ctx, nono, args...)
+			// The resolved supervisor executes the fixed probe script inside nono.
+			cmd := exec.CommandContext(ctx, nono, args...) // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 			cmd.Dir = project
 			cmd.Env = append(os.Environ(), "CODEX_HOME="+codexHome, "TMPDIR="+temp)
 			cmd.WaitDelay = time.Second
@@ -176,15 +178,15 @@ func doctor(ctx context.Context, agents []string, output io.Writer) error {
 // checkSetup reports what testers met before the sandbox itself: the tools
 // found, and the project root and proxy setting that every launch needs.
 // Agents run only under nono, so their paths are resolved but not executed here.
-func checkSetup(ctx context.Context, nono string, agents []string, output io.Writer) bool {
+func checkSetup(ctx context.Context, nono executable, agents []string, output io.Writer) bool {
 	fmt.Fprintln(output, "Setup:")
 	fmt.Fprintf(output, "  wrapper: %s\n", buildVersion())
 	// Name the executable a launch confines, which host rules such as
 	// AppArmor must match; a mise shim is only the way to it.
-	if resolved, err := resolveExecutable(ctx, "nono", nono); err == nil && resolved.path != nono {
-		fmt.Fprintf(output, "  nono executable: %s (through %s)\n", resolved.path, nono)
+	if nono.path != nono.entry {
+		fmt.Fprintf(output, "  nono executable: %s (through %s)\n", nono.path, nono.entry)
 	} else {
-		fmt.Fprintf(output, "  nono executable: %s\n", nono)
+		fmt.Fprintf(output, "  nono executable: %s\n", nono.path)
 	}
 	ok := true
 	if path, err := os.Executable(); err == nil {
@@ -201,7 +203,8 @@ func checkSetup(ctx context.Context, nono string, agents []string, output io.Wri
 			fmt.Fprintf(output, "  Podman transport: %s (existing user-owned socket; service not probed)\n", env[0])
 		}
 	}
-	if version, err := exec.CommandContext(ctx, nono, "--version").Output(); err == nil {
+	// Use the same canonical executable as the sandbox probes, not the shim.
+	if version, err := exec.CommandContext(ctx, nono.path, "--version").Output(); err == nil { // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 		fmt.Fprintf(output, "  ok    %s\n", strings.TrimSpace(string(version)))
 	} else {
 		ok = false

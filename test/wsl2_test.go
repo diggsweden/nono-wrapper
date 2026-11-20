@@ -40,10 +40,10 @@ setup)
   [ -z "${WSL2_FIXTURE:-}" ] || printf '[2/4] Testing sandbox support...\n  * WSL2 environment detected\n'
   exit 0 ;;
 profile)
-  [ "$#" -eq 4 ] && [ "$2 $3" = "show --json" ] || exit 99
+  [ "$#" -eq 5 ] && [ "$2 $3 $4" = "show --json --" ] || exit 99
   block=false
-  case "$4" in *-offline) block=true ;; esac
-  case "$4" in
+  case "$5" in *-offline) block=true ;; esac
+  case "$5" in
     /*) printf '{"network":{"block":%s}}\n' "$block" ;;
     *) printf '{"network":{"block":%s},"linux":{"af_unix_mediation":"pathname"}}\n' "$block" ;;
   esac

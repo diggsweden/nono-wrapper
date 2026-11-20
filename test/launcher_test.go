@@ -155,7 +155,7 @@ profile)
   fi
   [ "$2" = show ] || exit 99
   name=$3
-  if [ "$3" = --json ]; then [ "$#" -eq 4 ] || exit 99; name=$4; else [ "$#" -eq 3 ] || exit 99; fi
+  if [ "$3" = --json ]; then [ "$#" -eq 5 ] && [ "$4" = -- ] || exit 99; name=$5; else [ "$#" -eq 3 ] || exit 99; fi
   if [ -n "${LAUNCHER_TEST_PROFILE_ERROR:-}" ]; then
     printf '%s\n' "$LAUNCHER_TEST_PROFILE_ERROR" >&2
     exit 1
@@ -206,6 +206,7 @@ case "$1" in
   exit 0 ;;
 profile)
   if [ "$2 $3 $4" = 'show --format manifest' ]; then
+    [ "$#" -eq 6 ] && [ "$5" = -- ] || exit 99
     [ -z "${LAUNCHER_PROFILE_LOG:-}" ] || printf '%s\n' "$*" >> "$LAUNCHER_PROFILE_LOG"
     if [ -n "${LAUNCHER_TEST_MANIFEST_JSON:-}" ]; then
       printf '%s\n' "$LAUNCHER_TEST_MANIFEST_JSON"
@@ -321,6 +322,7 @@ func TestLauncherInvocation(t *testing.T) {
 				{name: "empty profile uses default", profileSet: true},
 				{name: "profile override", profileSet: true, profile: "custom-offline"},
 				{name: "profile path with spaces", profileSet: true, profile: "/custom profiles/agent.jsonc"},
+				{name: "explicit path to a dash-prefixed profile", profileSet: true, profile: "./--local-profile.jsonc"},
 				{name: "exact arguments", args: []string{"", "argument with spaces", "literal*argument", "line\nbreak", "--", "-value"}},
 				{name: "agent help flag", args: []string{"--help"}},
 				{name: "short agent help", args: []string{"-h"}},
@@ -357,6 +359,23 @@ func TestLauncherInvocation(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestLauncherRejectsOptionShapedProfile(t *testing.T) {
+	f := newLauncherFixture(t, "opencode")
+	stdout, stderr, status := runLauncher(t, f, "opencode", nil, []string{"NONO_PROFILE=--json"})
+	if status == 0 || len(stdout) != 0 || !strings.Contains(stderr, "starts with a dash") {
+		t.Fatalf("option-shaped profile was not rejected: %d %q %q", status, stdout, stderr)
+	}
+}
+
+func TestLauncherRejectsRelativeNonoEvenWithoutErrDot(t *testing.T) {
+	f := newLauncherFixture(t, "opencode")
+	writeLauncherFixture(t, filepath.Join(f.project, "nono"), "#!/bin/sh\nprintf 'unexpected execution\\n'\n")
+	stdout, stderr, status := runLauncher(t, f, "opencode", nil, []string{"PATH=.:" + f.bin, "GODEBUG=execerrdot=0"})
+	if status != 127 || len(stdout) != 0 || !strings.Contains(stderr, "refusing nono from a relative PATH entry") {
+		t.Fatalf("relative nono was not rejected: %d %q %q", status, stdout, stderr)
 	}
 }
 
@@ -608,7 +627,7 @@ func TestLauncherInspectsStructuredPolicyAndEffectiveManifest(t *testing.T) {
 		t.Fatalf("launch failed: status=%d (%s)", status, stderr)
 	}
 	data, err := os.ReadFile(log)
-	if err != nil || string(data) != "profile show --json opencode-chatgpt\nprofile show --format manifest opencode-chatgpt\n" {
+	if err != nil || string(data) != "profile show --json -- opencode-chatgpt\nprofile show --format manifest -- opencode-chatgpt\n" {
 		t.Fatalf("missing or repeated structured policy/manifest inspection: %q (%v)", data, err)
 	}
 }
@@ -719,7 +738,7 @@ func TestLauncherResolvesMiseShim(t *testing.T) {
 	f := newLauncherFixture(t, "opencode")
 	mise := filepath.Join(filepath.Dir(f.target), "mise")
 	writeLauncherFixture(t, mise, `#!/bin/sh
-[ "$1 $2" = 'which opencode' ] || exit 99
+[ "$*" = 'which -- opencode' ] || exit 99
 [ -z "${MISE_FIXTURE_INACTIVE:-}" ] || { echo 'mise ERROR opencode is not currently active' >&2; exit 1; }
 printf '%s\n' "$MISE_FIXTURE_TOOL"
 `)
@@ -741,6 +760,16 @@ printf '%s\n' "$MISE_FIXTURE_TOOL"
 	stdout, stderr, status = runLauncher(t, f, "opencode", nil, []string{"MISE_FIXTURE_INACTIVE=1"})
 	if status != 125 || len(stdout) != 0 || !strings.Contains(stderr, "mise shim") || !strings.Contains(stderr, "not currently active") {
 		t.Fatalf("status=%d, stdout=%q, stderr=%q", status, stdout, stderr)
+	}
+	for _, tc := range []struct{ path, message string }{
+		{shim, "back to its own shim target"},
+		{f.bin, "non-regular file"},
+		{"relative/tool", "mise cannot resolve it"},
+	} {
+		stdout, stderr, status := runLauncher(t, f, "opencode", nil, []string{"MISE_FIXTURE_TOOL=" + tc.path})
+		if status != 125 || len(stdout) != 0 || !strings.Contains(stderr, tc.message) {
+			t.Fatalf("unexpected result for Mise target %q: %d %q %q", tc.path, status, stdout, stderr)
+		}
 	}
 }
 

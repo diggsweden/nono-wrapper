@@ -37,7 +37,8 @@ func wsl2Host(ctx context.Context, nono string) bool {
 	if !wsl2Hint() {
 		return false
 	}
-	check := exec.CommandContext(ctx, nono, "setup", "--check-only")
+	// Ask the resolved supervisor with fixed arguments, not a fresh PATH lookup.
+	check := exec.CommandContext(ctx, nono, "setup", "--check-only") // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	check.WaitDelay = time.Second
 	report, err := check.Output()
 	return err == nil && strings.Contains(string(report), "WSL2 environment detected")

@@ -96,7 +96,7 @@ func TestLauncherUserProfile(t *testing.T) {
 					t.Fatalf("nono arguments:\n got: %q\nwant: %q", got, want)
 				}
 				calls, err := os.ReadFile(log)
-				if err != nil || strings.Count(string(calls), "profile show --json "+user+"\n") != 1 {
+				if err != nil || strings.Count(string(calls), "profile show --json -- "+user+"\n") != 1 {
 					t.Fatalf("user profile was not validated once: %q (%v)", calls, err)
 				}
 				data, err := os.ReadFile(path)

@@ -82,6 +82,11 @@ Make nono available in other project directories:
 mise use -g nono@0.81.0
 ```
 
+Run the wrapper with trusted, absolute `PATH` entries. `doctor` and agent
+launches resolve `nono` before running it, including through a Mise shim. This
+does not verify the executable's provenance: `nono` and Mise themselves run
+on the host, outside the agent sandbox.
+
 ## 2. Install the wrapper and profiles
 
 ```sh

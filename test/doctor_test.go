@@ -42,7 +42,8 @@ if [ "$1" = --version ]; then
   exit 0
 fi
 if [ "$1 $2 $3" = 'profile show --json' ]; then
-  [ "${VERIFY_MODE:-}" != profile-missing ] || { printf 'nono: Profile not found: %s\n' "$4" >&2; exit 1; }
+  [ "$#" -eq 5 ] && [ "$4" = -- ] || exit 99
+  [ "${VERIFY_MODE:-}" != profile-missing ] || { printf 'nono: Profile not found: %s\n' "$5" >&2; exit 1; }
   if [ "${VERIFY_MODE:-}" = network-enabled ]; then
     printf '{"network":{"block":false,"allow_domain":["chatgpt.com"]}}\n'
   else
@@ -267,6 +268,34 @@ func TestDoctorReportsNamespaceFailureForBundledAgents(t *testing.T) {
 	}
 }
 
+func TestDoctorUsesResolvedNonoForEveryProbe(t *testing.T) {
+	f, log := newDoctorFixture(t)
+	entry := filepath.Join(f.bin, "nono")
+	target := filepath.Join(f.bin, "actual-nono")
+	mise := filepath.Join(f.bin, "mise")
+	lookupLog := filepath.Join(f.bin, "lookup.log")
+	if err := os.Rename(entry, target); err != nil {
+		t.Fatal(err)
+	}
+	writeLauncherFixture(t, mise, `#!/bin/sh
+[ "$*" = 'which -- nono' ] || exit 99
+printf 'lookup\n' >> "$LOOKUP_LOG"
+printf '%s\n' "$NONO_TARGET"
+`)
+	if err := os.Symlink(mise, entry); err != nil {
+		t.Fatal(err)
+	}
+	stdout, stderr, status := runLauncher(t, f, "doctor", []string{"codex"}, []string{
+		"VERIFY_LOG=" + log, "LOOKUP_LOG=" + lookupLog, "NONO_TARGET=" + target,
+	})
+	if status != 0 || stderr != "" || !strings.Contains(string(stdout), "nono executable: "+target+" (through "+entry+")") {
+		t.Fatalf("doctor did not use the resolved executable: %d %q %q", status, stdout, stderr)
+	}
+	if data, err := os.ReadFile(lookupLog); err != nil || string(data) != "lookup\n" {
+		t.Fatalf("expected one Mise lookup: %q, %v", data, err)
+	}
+}
+
 func TestDoctorResolvesMiseAgentsWithoutExecutingThem(t *testing.T) {
 	for _, state := range []string{"active", "inactive"} {
 		t.Run(state, func(t *testing.T) {
@@ -276,7 +305,7 @@ func TestDoctorResolvesMiseAgentsWithoutExecutingThem(t *testing.T) {
 			writeLauncherFixture(t, target, "#!/bin/sh\nprintf executed > \"$DOCTOR_AGENT_MARKER\"\nexit 99\n")
 			mise := filepath.Join(f.bin, "mise")
 			writeLauncherFixture(t, mise, `#!/bin/sh
-[ "$1 $2" = 'which codex' ] || exit 99
+[ "$*" = 'which -- codex' ] || exit 99
 if [ "$DOCTOR_AGENT_STATE" = inactive ]; then
   printf 'codex is not currently active\n' >&2
   exit 1

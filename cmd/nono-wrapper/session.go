@@ -23,7 +23,8 @@ import (
 func runSession(ctx context.Context, nono string, args []string, agent, name string, output io.Writer, environment []string) error {
 	// Keep the actual terminal descriptors: piping stderr would make nono
 	// disable its interactive PTY. Only the post-exit queries capture output.
-	cmd := exec.Command(nono, args...)
+	// The caller selected the resolved supervisor and placed agent argv after --.
+	cmd := exec.Command(nono, args...) // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	if len(environment) > 0 {
 		cmd.Env = append(os.Environ(), environment...)
 	}
@@ -119,7 +120,8 @@ func reportSession(ctx context.Context, nono, agent, name string, output io.Writ
 }
 
 func querySessionJSON(ctx context.Context, nono string, result any, args ...string) error {
-	cmd := exec.CommandContext(ctx, nono, args...)
+	// Only reportSession calls this: fixed queries, a generated name and a validated audit ID.
+	cmd := exec.CommandContext(ctx, nono, args...) // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	cmd.WaitDelay = time.Second
 	data, err := cmd.Output()
 	if err != nil {

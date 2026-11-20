@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -31,17 +32,13 @@ func launch(ctx context.Context, agent string, args []string, stderr io.Writer) 
 }
 
 func launchWithOptions(ctx context.Context, agent string, args []string, stderr io.Writer, options launchOptions) error {
-	nono, err := exec.LookPath("nono")
+	nono, err := lookUpNono()
 	if err != nil {
-		return cli.Exit("nono is not on PATH; install: https://nono.sh/docs/cli/getting_started/installation", exitNotFound)
+		return err
 	}
 	program, err := exec.LookPath(agent)
 	if err != nil {
 		return cli.Exit(agent+" CLI is not on PATH; install: "+agentInstallURLs[agent], exitNotFound)
-	}
-	program, err = filepath.Abs(program)
-	if err != nil {
-		return err
 	}
 	if err := checkStartDirectory(os.Stdin, stderr, interactiveInput()); err != nil {
 		return err
@@ -77,6 +74,9 @@ func launchWithOptions(ctx context.Context, agent string, args []string, stderr 
 	profile := os.Getenv("NONO_PROFILE")
 	if options.profile != "" {
 		profile = options.profile
+	}
+	if strings.HasPrefix(profile, "-") {
+		return invalidConfig{fmt.Errorf("profile %q starts with a dash; use a path starting with ./ or /", profile)}
 	}
 	chosen := profile != ""
 	if !chosen {
@@ -500,15 +500,27 @@ func executableEntries(path string) ([]string, error) {
 	return entries, nil
 }
 
+// PATH is supplied by the caller, who must trust its entries. Do not execute
+// a nono found through a relative entry even if Go's ErrDot check is disabled.
+func lookUpNono() (string, error) {
+	path, err := exec.LookPath("nono")
+	if errors.Is(err, exec.ErrDot) || (err == nil && !filepath.IsAbs(path)) {
+		return "", cli.Exit(fmt.Sprintf("refusing nono from a relative PATH entry: %q", path), exitNotFound)
+	}
+	if err != nil {
+		return "", cli.Exit("nono is not on PATH; install: https://nono.sh/docs/cli/getting_started/installation", exitNotFound)
+	}
+	return path, nil
+}
+
 // Resolve the supervisor and agent before inspecting policy. A shim is not
 // the executable whose filesystem permissions must stay read-only.
 func resolveExecutable(ctx context.Context, name, path string) (executable, error) {
-	path, err := filepath.Abs(path)
-	if err != nil {
-		return executable{}, err
+	if !filepath.IsAbs(path) {
+		return executable{}, fmt.Errorf("refusing %s from a relative PATH entry: %q", name, path)
 	}
 	entry := path
-	path, err = filepath.EvalSymlinks(path)
+	path, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return executable{}, fmt.Errorf("resolve %s executable: %w", name, err)
 	}
@@ -524,7 +536,9 @@ func resolveExecutable(ctx context.Context, name, path string) (executable, erro
 // The sandbox needs the tool itself: mise invoked by its own name is not it.
 func miseTool(ctx context.Context, mise, agent string) (string, error) {
 	var diagnostic strings.Builder
-	which := exec.CommandContext(ctx, mise, "which", agent)
+	// The executable is the canonical target of the caller's PATH shim;
+	// the lookup name is an operand, never a Mise option or shell fragment.
+	which := exec.CommandContext(ctx, mise, "which", "--", agent) // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	which.Stderr = &diagnostic
 	which.WaitDelay = time.Second
 	found, err := which.Output()
@@ -538,6 +552,19 @@ func miseTool(ctx context.Context, mise, agent string) (string, error) {
 	path, err = filepath.EvalSymlinks(path)
 	if err != nil {
 		return "", fmt.Errorf("resolve %s executable: %w", agent, err)
+	}
+	if path == mise {
+		return "", fmt.Errorf("mise resolved %s back to its own shim target", agent)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", fmt.Errorf("inspect %s executable: %w", agent, err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("mise resolved %s to a non-regular file: %q", agent, path)
+	}
+	if _, err := exec.LookPath(path); err != nil { // Absolute path: check executability without searching PATH.
+		return "", fmt.Errorf("mise resolved %s to a path that cannot be executed: %w", agent, err)
 	}
 	return path, nil
 }
@@ -598,7 +625,8 @@ func profileBlocksNetwork(shown []byte, profile string) (bool, error) {
 // Keep JSON and diagnostics separate; logging must not become policy input.
 func showProfile(ctx context.Context, nono, profile string) ([]byte, string, error) {
 	var diagnostic strings.Builder
-	check := exec.CommandContext(ctx, nono, "profile", "show", "--json", profile)
+	// nono is already resolved; the profile is a positional operand.
+	check := exec.CommandContext(ctx, nono, "profile", "show", "--json", "--", profile) // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	check.Stderr = &diagnostic
 	shown, err := check.Output()
 	return shown, diagnostic.String(), err

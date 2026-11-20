@@ -262,7 +262,8 @@ func verifyPathOverrides(ctx context.Context, nono, profile, program string, sho
 // Inspect native inheritance and groups, then account for launch-time grants
 // absent from the export. All permission checks share this effective view.
 func effectivePathGrants(ctx context.Context, nono, profile, program string, shown []byte, environment []string) ([]pathRule, error) {
-	check := exec.CommandContext(ctx, nono, "profile", "show", "--format", "manifest", profile)
+	// Query the resolved nono; option parsing ends before the profile operand.
+	check := exec.CommandContext(ctx, nono, "profile", "show", "--format", "manifest", "--", profile) // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
 	check.Env = append(os.Environ(), environment...)
 	var diagnostic strings.Builder
 	check.Stderr = &diagnostic
