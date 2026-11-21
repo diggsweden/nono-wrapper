@@ -326,7 +326,21 @@ OPENCODE_PASSWORD=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')
 export OPENCODE_PASSWORD
 "$program" serve --hostname 127.0.0.1 --port "$2" >/dev/null &
 server=$!
-trap 'kill "$server" 2>/dev/null' EXIT
+# Reap our child here: not every container has an init that reaps orphans.
+# Bound graceful shutdown so a stuck server cannot hold the login open.
+stop_server() {
+    kill "$server" 2>/dev/null || :
+    rounds=0
+    while kill -0 "$server" 2>/dev/null && [ "$rounds" -lt 2 ]; do
+        sleep 1
+        rounds=$((rounds + 1))
+    done
+    if kill -0 "$server" 2>/dev/null; then
+        kill -KILL "$server" 2>/dev/null || :
+    fi
+    wait "$server" 2>/dev/null || :
+}
+trap stop_server EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 tries=0

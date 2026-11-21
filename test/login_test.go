@@ -4,6 +4,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,7 +14,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 )
 
 // OpenCode sign-in gets its port grants on the command line, for one session.
@@ -44,6 +44,24 @@ func TestLoginOpenCodeGrantsOnlyThatSession(t *testing.T) {
 }
 
 func TestLoginOpenCodeSignsInThroughATemporaryServer(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		authStatus int
+		ignoreTERM bool
+	}{
+		{name: "sign-in succeeds"},
+		{name: "sign-in failure is preserved", authStatus: 7},
+		{name: "server ignores TERM", authStatus: 7, ignoreTERM: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assertTemporaryOpenCodeServer(t, tc.authStatus, tc.ignoreTERM)
+		})
+	}
+}
+
+func assertTemporaryOpenCodeServer(t *testing.T, authStatus int, ignoreTERM bool) {
+	t.Helper()
+
 	f := newLauncherFixture(t, "opencode")
 	for _, tool := range []string{"od", "tr", "sleep"} {
 		path, err := exec.LookPath(tool)
@@ -60,13 +78,14 @@ func TestLoginOpenCodeSignsInThroughATemporaryServer(t *testing.T) {
 case "$1" in
 --version) printf 'opencode v2.2.5\n' ;;
 serve)
+  if [ "$LOGIN_IGNORE_TERM" = true ]; then trap '' TERM; fi
   printf 'serve %s %s\n' "$5" "$OPENCODE_PASSWORD" >>"$LOGIN_LOG"
   printf '%s\n' "$$" >"$LOGIN_PID"
   exec sleep 30 ;;
 --server)
   case "$3" in
   session) [ -f "$LOGIN_PID" ] || exit 1 ;;
-  auth) shift 2; printf 'login %s %s\n' "$*" "$OPENCODE_PASSWORD" >>"$LOGIN_LOG"; exit 7 ;;
+  auth) shift 2; printf 'login %s %s\n' "$*" "$OPENCODE_PASSWORD" >>"$LOGIN_LOG"; exit "$LOGIN_STATUS" ;;
   esac ;;
 *) exit 99 ;;
 esac
@@ -81,9 +100,12 @@ run)
 *) exit 99 ;;
 esac
 `)
-	_, stderr, status := runLauncher(t, f, "login", []string{"opencode"}, []string{"LOGIN_LOG=" + log, "LOGIN_PID=" + pid})
-	if status != 7 {
-		t.Fatalf("login status was not the sign-in status: status=%d stderr=%q", status, stderr)
+	_, stderr, status := runLauncher(t, f, "login", []string{"opencode"}, []string{
+		"LOGIN_LOG=" + log, "LOGIN_PID=" + pid,
+		"LOGIN_STATUS=" + strconv.Itoa(authStatus), "LOGIN_IGNORE_TERM=" + strconv.FormatBool(ignoreTERM),
+	})
+	if status != authStatus {
+		t.Fatalf("login status = %d, want %d; stderr=%q", status, authStatus, stderr)
 	}
 	calls, err := os.ReadFile(log)
 	if err != nil {
@@ -101,10 +123,10 @@ esac
 	if err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(2 * time.Second); syscall.Kill(server, 0) == nil; time.Sleep(50 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the temporary server is still running after sign-in")
-		}
+	// A zombie still has a PID. The wrapper must reap the server before
+	// returning, even in containers whose PID 1 does not reap orphans.
+	if err := syscall.Kill(server, 0); !errors.Is(err, syscall.ESRCH) {
+		t.Fatalf("temporary server PID %d was not reaped before login returned: %v", server, err)
 	}
 }
 
