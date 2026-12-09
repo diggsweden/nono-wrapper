@@ -12,7 +12,7 @@ concurrency:
 jobs:
   pr-checks:
     name: Quality checks
-    uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@57d6b118e4fcabe1313c6243b3e0ca2bb3461765 # v0.96.0
+    uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@fe3bacdee7fd53a5ae729d0953b4d6a7d3e25600 # v0.96.1
     permissions:
       actions: read
       contents: read

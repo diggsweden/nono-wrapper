@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   release:
-    uses: diggsweden/forge-ci/.github/workflows/release-orchestrator.yml@57d6b118e4fcabe1313c6243b3e0ca2bb3461765 # v0.96.0
+    uses: diggsweden/forge-ci/.github/workflows/release-orchestrator.yml@fe3bacdee7fd53a5ae729d0953b4d6a7d3e25600 # v0.96.1
     permissions:
       actions: read
       contents: write
@@ -26,7 +26,6 @@ jobs:
       RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
       RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}
     with:
-      branch: main
       release-policy: stable-prerelease
       runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:6a69fa83a90a99924282d26f1b9d95d35155517c2469dd17ce4edf5e34aae087
       canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:48ebbbbd0eda8fd2af327bed27eaf81b6d6612db8856ae28a147499e7c74b4c8
