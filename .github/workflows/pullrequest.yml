@@ -4,16 +4,14 @@ name: Pull Request
 on:
   pull_request:
     branches: [main]
-  workflow_call:
 permissions:
   contents: read
 concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 jobs:
   pr-checks:
     name: Quality checks
-    if: ${{ github.event_name == 'pull_request' }}
     uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@57d6b118e4fcabe1313c6243b3e0ca2bb3461765 # v0.96.0
     permissions:
       actions: read

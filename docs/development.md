@@ -295,9 +295,8 @@ binary. The script installs the three tools itself where no set-up step did,
 so it also serves **Build and test** on another forge with Mise, and a
 person can run it or the recipe locally. It runs no lint.
 
-The release and snapshot workflows call the same workflow. **Quality checks**
-runs on pull requests only, so those callers rerun **Build and test**; the
-lint ran on the pull request that brought the commit to `main`.
+The release and snapshot workflows call Forge CI's orchestrators directly;
+lint runs on the pull request that brings the commit to `main`.
 
 Locally, `just verify` is the offline gate and `just lint` the full plan. On
 Linux, `just lint` uses the Codefloe releases pinned in `.mise.toml`. The
@@ -317,8 +316,8 @@ the first failure. Run a specific scan with `just security-secrets`,
 `just security-trivy-fs`.
 
 `.github/workflows/release-snapshot.yml` is manual: select a branch in
-GitHub Actions. After **Build and test**, Forge CI builds unsigned Linux/macOS
-amd64/arm64 binaries and uploads workflow artifacts. It publishes no
+GitHub Actions. Forge CI runs the Go tests, builds unsigned Linux/macOS
+amd64/arm64 binaries, and uploads workflow artifacts. It publishes no
 container image and creates no release tag. Check `source_sha` in the
 downloaded `snapshot-files.json`: Forge CI resolves the selected branch when
 it plans the build, so it may have advanced since dispatch.
@@ -330,11 +329,10 @@ commit, and tar ownership and permissions are normalized so checkout metadata
 does not change the checksums. This local recipe never publishes and does not
 replace the hosted Forge CI workflows or their artifact declaration.
 
-The release workflow reruns **Build and test**, then asks Forge CI to prepare a
-signed release commit and final tag, generate the changelog, and publish
+The release workflow asks Forge CI directly to prepare a signed release commit
+and final tag, generate the changelog, run the Go tests, and publish
 standalone Linux/macOS amd64/arm64 binaries with checksums, Sigstore signatures
-and SBOMs. `.forge-ci/artifacts.yml` selects the Go CLI build; its build-stage
-tests are skipped because the preceding checks already ran them with Just.
+and SBOMs. `.forge-ci/artifacts.yml` selects the Go CLI build.
 Git commits and tags use SSH signing; release artifacts use Sigstore keyless
 signing through GitHub OIDC, as in the [Forge CI signing example](https://github.com/diggsweden/forge-ci/tree/v0.94.5/examples/signing/sigstore-keyless).
 The binary embeds the profiles and pack pins: `nono-wrapper install-profiles`

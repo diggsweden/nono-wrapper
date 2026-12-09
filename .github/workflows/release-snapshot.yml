@@ -10,14 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    uses: ./.github/workflows/pullrequest.yml
-    permissions:
-      actions: read
-      contents: read
-
   snapshot:
-    needs: checks
     if: ${{ github.ref_type == 'branch' }}
     uses: diggsweden/forge-ci/.github/workflows/release-snapshot-orchestrator.yml@57d6b118e4fcabe1313c6243b3e0ca2bb3461765 # v0.96.0
     permissions:
