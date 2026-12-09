@@ -9,14 +9,14 @@
 # digest, never `latest`; renovate updates both from the comment above it.
 
 # renovate: datasource=docker depName=docker.io/library/ubuntu
-ubuntu-26.04=docker.io/library/ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+ubuntu-26.04=docker.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 # renovate: datasource=docker depName=docker.io/library/debian
 debian-13=docker.io/library/debian:13.7@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6
 # renovate: datasource=docker depName=registry.fedoraproject.org/fedora
-fedora-44=registry.fedoraproject.org/fedora:44@sha256:fda16b8254a181b9f010930f16f0b33c8dc7cb680a8f6c934bc9da5b3c3a5fed
+fedora-44=registry.fedoraproject.org/fedora:44@sha256:05aea981d0bf315c4dc8f8c9cfc6b7e382db6141d2b132c4e6269aabf2c1e299
 # renovate: datasource=docker depName=registry.opensuse.org/opensuse/leap
-opensuse-leap-16=registry.opensuse.org/opensuse/leap:16.0@sha256:9c88da273b41600dfd12790849dfb198ddefed3a109eaf42ada944afb4282a9d
+opensuse-leap-16=registry.opensuse.org/opensuse/leap:16.0@sha256:613e8f412410c9e4ea2b11da08ecb27d8e87a05d7fb5d3805ba1366a469075f3
 # renovate: datasource=docker depName=registry.opensuse.org/opensuse/tumbleweed
-opensuse-tumbleweed=registry.opensuse.org/opensuse/tumbleweed:20261118@sha256:36603fc576fed7245f01a873756636ed57779a2f0da1b0e4cb373928ff0c980b
+opensuse-tumbleweed=registry.opensuse.org/opensuse/tumbleweed:20261202@sha256:58a2d95e2212425eedfc030ee53de29e7832a032736a77629deb95b4315ff238
 # renovate: datasource=docker depName=docker.io/library/archlinux
 arch=docker.io/library/archlinux:base-20260920.0.596911@sha256:f3691b4dde62ba4c4b6f0ae2c1fbf28e8c0c8c4b9a35c7e06dc1f70e21aa29f6
