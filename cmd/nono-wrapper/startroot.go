@@ -18,9 +18,9 @@ import (
 // group directory holds repositories, and those hold their own files.
 const configRepoDepth = 2
 
-// The agent gets read and write access to its whole start directory. The
-// default root requires a project below it; an explicitly selected root may
-// itself be the workspace. projectRoot still excludes HOME and its ancestors.
+// The agent gets read and write access to its whole start directory. It may
+// start in the project root or any directory below it, never outside it.
+// projectRoot still excludes HOME and its ancestors.
 func checkStartDirectory(stdin io.Reader, stderr io.Writer, interactive bool) error {
 	root, canonical, err := projectRoot()
 	if err != nil {
@@ -34,11 +34,11 @@ func checkStartDirectory(stdin io.Reader, stderr io.Writer, interactive bool) er
 	if err != nil {
 		return quotePathError(err)
 	}
-	switch {
-	case samePolicyPath(workdir, canonical) && os.Getenv("NONO_WRAPPER_ROOT") == "":
-		return fmt.Errorf("will not start in the project root %q itself: the agent would get read and write access to every project in it.\nStart in a project below it, or explicitly set NONO_WRAPPER_ROOT to this directory to share all of it", root)
-	case !pathWithin(workdir, canonical):
+	if !pathWithin(workdir, canonical) {
 		return fmt.Errorf("will not start in %q: it is outside the project root %q.\nThe agent gets read and write access to the whole start directory. Move to a project inside %q, or set NONO_WRAPPER_ROOT", workdir, root, root)
+	}
+	if samePolicyPath(workdir, canonical) && os.Getenv("NONO_WRAPPER_ROOT") == "" {
+		_, _ = fmt.Fprintf(stderr, "nono-wrapper: starting in the default project root %q: the agent gets read and write access to every project in it.\n", root)
 	}
 	return checkConfigRepos(configScope{
 		directory: workdir, subject: "the start directory", access: "read and write",

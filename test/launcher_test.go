@@ -511,9 +511,10 @@ func TestLauncherNamesLoginWhenNoSignInIsSaved(t *testing.T) {
 
 func TestLauncherStartDirectory(t *testing.T) {
 	for _, test := range []struct {
-		name  string
-		setup func(t *testing.T, f launcherFixture) []string
-		want  string // diagnostic of a refused start; empty when the agent starts
+		name     string
+		setup    func(t *testing.T, f launcherFixture) []string
+		want     string // diagnostic of a refused start; empty when the agent starts
+		wantNote string // optional notice printed before the session report
 	}{
 		{name: "inside the project root", setup: func(*testing.T, launcherFixture) []string { return nil }},
 		{name: "default root is development in the home directory", want: "is outside the project root",
@@ -536,7 +537,7 @@ func TestLauncherStartDirectory(t *testing.T) {
 			setup: func(_ *testing.T, f launcherFixture) []string {
 				return []string{"NONO_WRAPPER_ROOT=" + f.project + "/"}
 			}},
-		{name: "default project root itself remains refused", want: "will not start in the project root",
+		{name: "default project root itself is allowed with notice", wantNote: "starting in the default project root",
 			setup: func(t *testing.T, f launcherFixture) []string {
 				if err := os.Symlink(f.project, filepath.Join(filepath.Dir(f.bin), "development")); err != nil {
 					t.Fatal(err)
@@ -622,7 +623,14 @@ func TestLauncherStartDirectory(t *testing.T) {
 			f := newLauncherFixture(t, "opencode")
 			stdout, stderr, status := runLauncher(t, f, "opencode", nil, test.setup(t, f))
 			if test.want == "" {
-				if status != 0 || stderr != emptySessionReport("opencode", 0) {
+				report := emptySessionReport("opencode", 0)
+				if test.wantNote != "" {
+					if status != 0 || !strings.Contains(stderr, test.wantNote) || !strings.HasSuffix(stderr, report) {
+						t.Fatalf("unexpected notice or status: status=%d, stderr=%q", status, stderr)
+					}
+					return
+				}
+				if status != 0 || stderr != report {
 					t.Fatalf("start refused: status=%d, stderr=%q", status, stderr)
 				}
 				return

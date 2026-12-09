@@ -33,17 +33,18 @@ The current project directory is the writable workspace granted to the agent.
 ### Where an agent may start
 
 The agent gets read and write access to everything in its start directory.
-By default, it must start **below `~/development`**. The wrapper refuses
-`~/development` itself, which would expose every project at once, and any
-directory outside it:
+By default, it may start **in `~/development` or any directory below it**
+(starting directly in `~/development` prints a notice on standard error),
+and the wrapper refuses any directory outside it:
 
 ```text
 nono-wrapper: will not start in "/home/user": it is outside the project root "/home/user/development".
 ```
 
-An explicitly set `NONO_WRAPPER_ROOT` allows starting **in that directory or
-any directory below it**, but not outside it. This supports a workspace that
-groups the repositories you want to share, for example:
+Setting `NONO_WRAPPER_ROOT` changes that workspace root and allows starting
+**in that directory or any directory below it**, never outside it. This
+supports a workspace that groups the repositories you want to share, for
+example:
 
 ```text
 ~/agent-workspace/

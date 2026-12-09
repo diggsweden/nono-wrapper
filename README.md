@@ -71,9 +71,9 @@ nono-wrapper opencode
 
 For OpenCode, use `nono-wrapper login opencode`, then `nono-wrapper opencode`.
 
-The current directory is the agent's writable workspace. By default, start
-below `~/development`; an explicit `NONO_WRAPPER_ROOT` allows starting in that
-root or below it ([Where an agent may start](docs/usage.md#where-an-agent-may-start)).
+The current directory is the agent's writable workspace. By default, start in
+`~/development` or below it; set `NONO_WRAPPER_ROOT` to use another workspace
+root ([Where an agent may start](docs/usage.md#where-an-agent-may-start)).
 [Usage](docs/usage.md) covers offline mode and the session report.
 
 ### Ubuntu AppArmor setup
