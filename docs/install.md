@@ -33,10 +33,12 @@ A release binary carries its profiles and pack pins, so no checkout is
 needed. Release assets are signed with Sigstore.
 
 1. Select nono for every directory: `mise use -g nono@0.82.0`.
+
 2. Download the `nono-wrapper` asset for your platform from the
    [releases page](https://github.com/diggsweden/nono-wrapper/releases) and
    install it on `PATH`, for example
    `install -m 0755 nono-wrapper-ASSET ~/.local/bin/nono-wrapper`.
+
 3. Install the profiles and packs, then check the installation:
 
    ```sh

@@ -271,6 +271,7 @@ isolated; a proxy-approved hostname is a deliberate exception.
 For example, to use a web server running on your host's `127.0.0.1:3000`:
 
 1. Keep the service listening on `127.0.0.1`; no public bind address is needed.
+
 2. Run `sudoedit /etc/hosts` and add this local name once:
 
    ```text
