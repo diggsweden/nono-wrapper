@@ -4,8 +4,6 @@ name: Pull Request
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
   workflow_call:
 permissions:
   contents: read
@@ -14,20 +12,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   pr-checks:
-    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-    uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@b5bc95ee95479516b766cd11da5945730cf71fb6 # v0.94.2
+    name: Quality checks
+    if: ${{ github.event_name == 'pull_request' }}
+    uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@57d6b118e4fcabe1313c6243b3e0ca2bb3461765 # v0.96.0
     permissions:
       actions: read
       contents: read
     with:
-      project-type: go
-      forge-ci-binary-ref: b5bc95ee95479516b766cd11da5945730cf71fb6
-      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:86627b61f80ff580e01fdac2f04522fdb7e18e68ca154b80587783383c1b35a6
-      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:650d0e9b7ad3b48e852a7be6981d6e04d9454c27d74d2f3a88090224ea521d84
-      lint-engine: nanolinter
-      nanolinter-image: ghcr.io/itiquette/nanolinter:v0.94.13-go@sha256:d366fdce6f3c266755065a4ac5e8457d2aa5693cd398e7a5563d4aba3c4fbed7
-      # The native job runs offline checks, including the newer Gommitlint pin.
-      disable-checks: commits,yaml,toml,markdown,actions,license,container,shell,shell-format,go-format,go-vet,go-golangci,links
+      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:6a69fa83a90a99924282d26f1b9d95d35155517c2469dd17ce4edf5e34aae087
+      nanolinter-image: ghcr.io/itiquette/nanolinter:v0.94.20-go@sha256:2525bc7ce5164b421f2b017c87b9ad48c046d88d8e19e3209abdd9ab642dd7bd
       enforce-lint: true
   test:
     name: Build and test
@@ -37,20 +30,13 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          fetch-depth: 0
+      # The only step with the job's read-only token: anonymous GitHub API
+      # calls from hosted runners hit the rate limit. Lint tools are not
+      # installed here; Quality checks runs them from its pinned image.
       - name: Install pinned build tools
-        uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
-          version: 2026.10.8
-          install_args: >-
-            go just forgejo:itiquette/nanolinter forgejo:itiquette/gommitlint aqua:koalaman/shellcheck aqua:mvdan/sh aqua:golangci/golangci-lint aqua:rhysd/actionlint aqua:rvben/rumdl aqua:google/yamlfmt aqua:tamasfe/taplo aqua:hadolint/hadolint aqua:zricethezav/gitleaks uv pipx:reuse aqua:goreleaser/goreleaser
-      - name: Download Go dependencies
-        run: go mod download
-      - name: Run offline lint plan
-        run: just lint-offline --disable-check sast,osv,go-vulncheck
-      - name: Validate local packaging configuration
-        run: just release-check
-      - name: Run isolated unit tests
-        run: just test-unit
-      - name: Build wrapper
-        run: just build
+          version: 2026.12.0
+          install_args: go just aqua:goreleaser/goreleaser
+      - name: Build and test without tokens
+        run: bash scripts/ci-native.sh

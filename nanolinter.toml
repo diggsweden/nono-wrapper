@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Digg - Agency for Digital Government
 # SPDX-License-Identifier: CC0-1.0
 
-# Shared local and CI plan. The Forge CI PR job owns network-backed scans;
-# the native job runs the offline checks with Mise-pinned tools.
+# Shared local and CI plan. The Forge CI Quality checks job runs all of it
+# in the pinned Nanolinter image; `just lint` runs it with Mise-pinned tools.
 [verify]
 checks = [
   "commits", "yaml", "toml", "markdown", "actions", "license", "container",

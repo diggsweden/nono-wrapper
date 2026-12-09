@@ -76,6 +76,15 @@ check-tools *args:
 [group('development')]
 verify: (_job "verify" "checks=offline lint + launcher/probe unit contracts; execution=native; network=none") lint-offline test-unit
 
+# The pull request's Build and test job, through scripts/ci-native.sh.
+[doc('Run the CI build and test gate; lint is separate')]
+[group('development')]
+ci-build-test:
+    GOTOOLCHAIN=local go mod download
+    {{ quote(just_executable()) }} release-check
+    {{ quote(just_executable()) }} test-unit
+    {{ quote(just_executable()) }} build
+
 # Isolated launcher contracts plus probe parsers, protocol and socket checks.
 # Includes temporary install/cleanup fixtures; no agents, containers or network.
 # Disable result caching: subprocess builds are outside Go's test dependency graph.

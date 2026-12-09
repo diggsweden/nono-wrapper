@@ -107,7 +107,7 @@ for this build.
 The artifact target, test execution environment and CI runner are independent.
 The release declaration in `.forge-ci/artifacts.yml` includes Linux and Darwin
 amd64/arm64 artifacts, while `.github/workflows/pullrequest.yml` currently runs
-the native checks on Ubuntu amd64 only. Cross-built Darwin or Linux arm64 files
+its build and tests on Ubuntu amd64 only. Cross-built Darwin or Linux arm64 files
 are not proof that tests ran on those platforms. Native Mac acceptance needs an
 actual Darwin arm64 runner; Linux arm64 containers on an M1 Linux VM prove only
 Linux behavior. Identify any emulated execution explicitly.
@@ -278,16 +278,34 @@ Review the diff and run `just verify` after upgrading. Update Forge CI and
 its runtime image digests together in a separate, reviewed change. Test
 tool archives and signed agent pack pins are not moved by `just upgrade`.
 
-`.github/workflows/pullrequest.yml` runs on pull requests and pushes to
-`main`. Digg Sweden's Forge CI v0.94.2 runs the security checks through the
-digest-pinned Nanolinter Go image. The native job runs offline lint, validates
-the local GoReleaser configuration, runs the isolated unit suite and builds
-the binary. On Linux, `just lint` uses the
-Codefloe releases pinned in `.mise.toml`. The plan covers Go, shell, workflow,
-container, YAML, TOML, Markdown, license and security checks, and runs the
-separately pinned Gommitlint for commit checks. The
-image's older Gommitlint does not run. On macOS, where a Nanolinter archive
-is not published, the local recipe still runs ShellCheck, gofmt and Go vet.
+`.github/workflows/pullrequest.yml` runs when a pull request targeting `main`
+is opened, reopened, or updated with new commits. A direct push to `main`
+does not trigger it. It has two jobs, and each tool runs in one of them.
+
+**Quality checks** is Forge CI v0.94.2. It runs the whole `nanolinter.toml`
+plan, commit checks included, in the digest-pinned Nanolinter Go image. The
+image carries the linters, so the job downloads no tools.
+
+**Build and test** installs Go, Just and GoReleaser with Mise in a set-up
+step. That step alone holds the job's read-only token, because anonymous
+GitHub API calls from hosted runners are rate limited. `scripts/ci-native.sh`
+then drops every forge token and runs `just ci-build-test`: it validates the
+local GoReleaser configuration, runs the isolated unit suite and builds the
+binary. The script installs the three tools itself where no set-up step did,
+so it also serves **Build and test** on another forge with Mise, and a
+person can run it or the recipe locally. It runs no lint.
+
+The release and snapshot workflows call the same workflow. **Quality checks**
+runs on pull requests only, so those callers rerun **Build and test**; the
+lint ran on the pull request that brought the commit to `main`.
+
+Locally, `just verify` is the offline gate and `just lint` the full plan. On
+Linux, `just lint` uses the Codefloe releases pinned in `.mise.toml`. The
+plan covers Go, shell, workflow, container, YAML, TOML, Markdown, license,
+commit and security checks. When the Nanolinter image moves, compare its
+tool versions with `.mise.toml` so local and hosted lint agree. On macOS,
+where a Nanolinter archive is not published, the local recipe still runs
+ShellCheck, gofmt and Go vet.
 
 Use `just --list` for individual Linux lint recipes such as `just lint-go`,
 `just lint-actions` and `just lint-markdown`. Golangci-lint findings are
@@ -299,7 +317,7 @@ the first failure. Run a specific scan with `just security-secrets`,
 `just security-trivy-fs`.
 
 `.github/workflows/release-snapshot.yml` is manual: select a branch in
-GitHub Actions. After the native checks, Forge CI builds unsigned Linux/macOS
+GitHub Actions. After **Build and test**, Forge CI builds unsigned Linux/macOS
 amd64/arm64 binaries and uploads workflow artifacts. It publishes no
 container image and creates no release tag. Check `source_sha` in the
 downloaded `snapshot-files.json`: Forge CI resolves the selected branch when
@@ -312,13 +330,13 @@ commit, and tar ownership and permissions are normalized so checkout metadata
 does not change the checksums. This local recipe never publishes and does not
 replace the hosted Forge CI workflows or their artifact declaration.
 
-The release workflow reruns the native checks, then asks Forge CI to prepare a
+The release workflow reruns **Build and test**, then asks Forge CI to prepare a
 signed release commit and final tag, generate the changelog, and publish
 standalone Linux/macOS amd64/arm64 binaries with checksums, Sigstore signatures
 and SBOMs. `.forge-ci/artifacts.yml` selects the Go CLI build; its build-stage
 tests are skipped because the preceding checks already ran them with Just.
 Git commits and tags use SSH signing; release artifacts use Sigstore keyless
-signing through GitHub OIDC, as in the [Forge CI signing example](https://github.com/diggsweden/forge-ci/tree/v0.94.2/examples/signing/sigstore-keyless).
+signing through GitHub OIDC, as in the [Forge CI signing example](https://github.com/diggsweden/forge-ci/tree/v0.94.5/examples/signing/sigstore-keyless).
 The binary embeds the profiles and pack pins: `nono-wrapper install-profiles`
 installs them and the signed upstream packs without a checkout, and
 `nono-wrapper man` prints the manual.
