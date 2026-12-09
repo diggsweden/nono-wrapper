@@ -354,7 +354,7 @@ Require the build/test check before merging. Restrict creation of
 `release-request/*` tags to releasers and prevent changes to final `v*` tags,
 following [Forge CI's GitHub setup guide][forge-ci-github].
 
-From the checked, current `main` commit, request a stable release:
+From the checked, current `main` commit, request a stable or prerelease:
 
 ```sh
 git tag -s release-request/v0.1.0 -m "Release v0.1.0"
@@ -362,8 +362,9 @@ git push origin release-request/v0.1.0
 ```
 
 Forge CI creates `v0.1.0`; do not create or move the final tag manually.
-Keep the workflow SHA, CLI version and runtime-image versions aligned when
-updating Forge CI. Its current production flow accepts stable versions only.
+Keep the workflow SHA and runtime-image versions aligned when updating Forge
+CI. The release workflow sets `release-policy: stable-prerelease`, so both
+stable (`vX.Y.Z`) and prerelease (`vX.Y.Z-rc.N`) request tags are accepted.
 
 [forge-ci-github]: https://github.com/diggsweden/forge-ci/blob/v0.91.13/docs/github.md
 
