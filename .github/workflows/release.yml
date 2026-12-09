@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   release:
-    uses: diggsweden/forge-ci/.github/workflows/release-orchestrator.yml@fe3bacdee7fd53a5ae729d0953b4d6a7d3e25600 # v0.96.1
+    uses: diggsweden/forge-ci/.github/workflows/release-orchestrator.yml@9ea1e2442619cf55ad54b594a2661a4b80c57582 # v0.96.4
     permissions:
       actions: read
       contents: write
@@ -27,10 +27,10 @@ jobs:
       RELEASE_SSH_SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}
     with:
       release-policy: stable-prerelease
-      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:6a69fa83a90a99924282d26f1b9d95d35155517c2469dd17ce4edf5e34aae087
-      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:48ebbbbd0eda8fd2af327bed27eaf81b6d6612db8856ae28a147499e7c74b4c8
-      runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:24fc0616c6a74d71273a9f65a5d287a5755eca2982dc6ee1c33dae955001bb4f
-      runtime-image-go: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:48ebbbbd0eda8fd2af327bed27eaf81b6d6612db8856ae28a147499e7c74b4c8
+      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:a76ffe677601fcd1c9ff5efca146e141b5394ffe33de7d316f5e6fd1a773b23b
+      canonical-builder-image: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:666d5081ff6de197fdf9ca4fc316a849ec22b5f9823833dc271de8a61cad8b09
+      runtime-image-full: ghcr.io/diggsweden/forge-ci-runtime@sha256:9cfbbc60fc9037597afa1a5160f1114c3ddec8139ec6845e597cc1cedf56d5e4
+      runtime-image-go: ghcr.io/diggsweden/forge-ci-runtime-go-1.27@sha256:666d5081ff6de197fdf9ca4fc316a849ec22b5f9823833dc271de8a61cad8b09
       bot-name: ${{ vars.RELEASE_BOT_NAME }}
       bot-email: ${{ vars.RELEASE_BOT_EMAIL }}
       release-require-allowlisted-signer: true
