@@ -26,6 +26,7 @@ func TestDeveloperPathsRespectCustomRootsAndCredentialBoundary(t *testing.T) {
 	t.Setenv("GOPATH", "")
 	t.Setenv("GOMODCACHE", "")
 	t.Setenv("GOCACHE", "")
+	t.Setenv("GOLANGCI_LINT_CACHE", "")
 	rules, err := prepareDeveloperPaths(nil)
 	if err != nil {
 		t.Fatal(err)
