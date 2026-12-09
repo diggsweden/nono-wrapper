@@ -8,12 +8,14 @@
 # the current digest of each tag. Each new digest is
 # signature-verified with scripts/dev/verify-image-signature.sh before it is
 # written. A bare `ARG <NAME>_DIGEST=<old digest>` line in the given files
-# moves with its pin. A tag that cannot be inspected or a digest that fails
-# verification leaves its pin untouched and fails the run.
+# moves with its pin. A tag that cannot be inspected (except a pruned rolling
+# YYYYMMDD date tag, which advances to the newest surviving date tag at least
+# 7 days old) or a digest that fails verification leaves its pin untouched and
+# fails the run.
 # With --check nothing is written: the run reports each pin whose tag has a
 # newer digest and exits 1 when there is one.
 # Usage: ./scripts/dev/upgrade-container-digests.sh [--check] FILE... (run from project root)
-# Dependencies: skopeo, cosign
+# Dependencies: skopeo, cosign, jq
 
 set -euo pipefail
 ((BASH_VERSINFO[0] >= 4)) || {
@@ -49,24 +51,52 @@ failed=0
 uninspected=()
 declare -A verified=()
 
+# resolve_pruned_date_tag IMAGE TAG: when a rolling YYYYMMDD snapshot tag (such
+# as openSUSE Tumbleweed) has been pruned by the registry, select the newest
+# surviving YYYYMMDD tag that is at least 7 days old (or the newest available).
+resolve_pruned_date_tag() {
+  local image=$1 tag=$2 cutoff tags candidate
+  [[ $tag =~ ^[0-9]{8}$ ]] || return 1
+  command -v jq >/dev/null 2>&1 || return 1
+  cutoff=$(date -u -d '7 days ago' +%Y%m%d 2>/dev/null || date -u -v-7d +%Y%m%d 2>/dev/null || printf '99999999')
+  tags=$(skopeo list-tags "docker://${image}" 2>/dev/null | jq -r '.Tags[] | select(test("^[0-9]{8}$"))' | sort) || return 1
+  [[ -n $tags ]] || return 1
+  candidate=$(awk -v c="$cutoff" '$1 <= c { best = $1 } END { print best }' <<<"$tags")
+  if [[ -z $candidate ]]; then
+    candidate=$(tail -n 1 <<<"$tags")
+  fi
+  [[ -n $candidate && $candidate != "$tag" ]] || return 1
+  printf '%s\n' "$candidate"
+}
+
 # refresh FILE IMAGE TAG OLD_DIGEST [LINE]: move one pin to the tag's current
 # digest. LINE names a kustomize `digest:` line; without it the pin is the
 # image:tag@digest text.
 refresh() {
-  local file=$1 image=$2 tag=$3 old_digest=$4 line=${5:-} new_digest target
-  new_digest=$(skopeo inspect --format '{{.Digest}}' "docker://${image}:${tag}" 2>/dev/null) || {
-    printf "  %s✗ Could not inspect %s:%s%s\n" "$RED" "$image" "$tag" "$NC" >&2
-    uninspected+=("${image}:${tag} (${file})")
-    return 0
-  }
+  local file=$1 image=$2 tag=$3 old_digest=$4 line=${5:-} new_tag new_digest target
+  new_tag=$tag
+  if ! new_digest=$(skopeo inspect --format '{{.Digest}}' "docker://${image}:${tag}" 2>/dev/null); then
+    if [[ -z $line ]] && new_tag=$(resolve_pruned_date_tag "$image" "$tag") &&
+      new_digest=$(skopeo inspect --format '{{.Digest}}' "docker://${image}:${new_tag}" 2>/dev/null); then
+      :
+    else
+      printf "  %s✗ Could not inspect %s:%s%s\n" "$RED" "$image" "$tag" "$NC" >&2
+      uninspected+=("${image}:${tag} (${file})")
+      return 0
+    fi
+  fi
 
-  if [[ "$new_digest" == "$old_digest" ]]; then
+  if [[ "$new_tag" == "$tag" && "$new_digest" == "$old_digest" ]]; then
     printf "  %s· %s:%s up to date%s\n" "$DIM" "$image" "$tag" "$NC"
     return 0
   fi
 
   if ((check)); then
-    printf "  %s↑ %s:%s has a newer digest (%s)%s\n" "$RED" "$image" "$tag" "$file" "$NC"
+    if [[ "$new_tag" != "$tag" ]]; then
+      printf "  %s↑ %s:%s was pruned; newer snapshot %s available (%s)%s\n" "$RED" "$image" "$tag" "$new_tag" "$file" "$NC"
+    else
+      printf "  %s↑ %s:%s has a newer digest (%s)%s\n" "$RED" "$image" "$tag" "$file" "$NC"
+    fi
     updated=$((updated + 1))
     return 0
   fi
@@ -83,7 +113,7 @@ refresh() {
   if [[ -n $line ]]; then
     sed -i.bak "${line}s|${old_digest}|${new_digest}|" "$file"
   else
-    sed -i.bak "s|${image}:${tag}@${old_digest}|${image}:${tag}@${new_digest}|g" "$file"
+    sed -i.bak "s|${image}:${tag}@${old_digest}|${image}:${new_tag}@${new_digest}|g" "$file"
   fi
   rm -f -- "$file.bak"
   for target in "${files[@]}"; do
@@ -91,7 +121,11 @@ refresh() {
     sed -i.bak "s|^\(ARG [A-Z0-9_]*_DIGEST=\)${old_digest}\$|\1${new_digest}|" "$target"
     rm -f -- "$target.bak"
   done
-  printf "  %s✓ %s:%s%s digest updated in %s\n" "$GREEN" "$image" "$tag" "$NC" "$file"
+  if [[ "$new_tag" != "$tag" ]]; then
+    printf "  %s✓ %s:%s → %s%s digest updated in %s\n" "$GREEN" "$image" "$tag" "$new_tag" "$NC" "$file"
+  else
+    printf "  %s✓ %s:%s%s digest updated in %s\n" "$GREEN" "$image" "$tag" "$NC" "$file"
+  fi
   updated=$((updated + 1))
 }
 
