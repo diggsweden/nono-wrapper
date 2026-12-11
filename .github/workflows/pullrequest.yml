@@ -12,12 +12,11 @@ concurrency:
 jobs:
   pr-checks:
     name: Quality checks
-    uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@9ea1e2442619cf55ad54b594a2661a4b80c57582 # v0.96.4
+    uses: diggsweden/forge-ci/.github/workflows/pullrequest-orchestrator.yml@2e8d94e287335b5cb6c506fd1cdb504dc21ea4f0 # v0.96.6
     permissions:
-      actions: read
       contents: read
     with:
-      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base@sha256:a76ffe677601fcd1c9ff5efca146e141b5394ffe33de7d316f5e6fd1a773b23b
+      runtime-image: ghcr.io/diggsweden/forge-ci-runtime-base:v0.96.6@sha256:2ce5cfb7da3ddfc20c7246f63af07e155102eb90c17352061a71e75dd088e397
       nanolinter-image: ghcr.io/itiquette/nanolinter:v0.94.20-go@sha256:2525bc7ce5164b421f2b017c87b9ad48c046d88d8e19e3209abdd9ab642dd7bd
       enforce-lint: true
   test:
